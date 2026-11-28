@@ -359,8 +359,8 @@ jobs:
         if: matrix.platform == 'windows'
         shell: cmd
         run: |
-          tar -zxf zlib-${{ env.ZLIB_VERSION }}.tar.gz
-          cd zlib-${{ env.ZLIB_VERSION }}
+          tar -zxf third-party\zlib-${{ env.ZLIB_VERSION }}.tar.gz
+          cd third-party\zlib-${{ env.ZLIB_VERSION }}
           @rem nmake -f win32\Makefile.msc LOC="-MT" all
           nmake -f win32\Makefile.msc LOC="-MT" zlib.lib
 
@@ -440,8 +440,8 @@ jobs:
           export RANLIB=":"
           export LD="link"
           export NM="dumpbin"
-          export CPPFLAGS="-I../../zlib-${{ env.ZLIB_VERSION }}"
-          export LDFLAGS="-I../../zlib-${{ env.ZLIB_VERSION }}"
+          export CPPFLAGS="-I../../third-party/zlib-${{ env.ZLIB_VERSION }}"
+          export LDFLAGS="-I../../third-party/zlib-${{ env.ZLIB_VERSION }}"
           export PREFIX_UNIX="$(cygpath $PREFIX)"
           echo "prefix=$PREFIX_UNIX"
           ./configure --enable-static=yes --enable-shared=no --prefix=$PREFIX_UNIX
@@ -462,7 +462,7 @@ jobs:
           set VERSION=${{ steps.xapian-version.outputs.version }}
           cd xapian\xapian-core-%VERSION%
           set PATH=C:\msys64\usr\bin;%PATH%
-          set LIB=..\..\zlib-${{ env.ZLIB_VERSION }};%LIB%
+          set LIB=..\..\third-party\zlib-${{ env.ZLIB_VERSION }};%LIB%
           set PREFIX=${{ github.workspace }}\xapian-install
           set MSYS2_PATH_TYPE=inherit
           bash -c "./run_me.sh"
@@ -1030,8 +1030,8 @@ jobs:
     - name: Download htmlhelp (Windows)
       if: matrix.platform == 'windows'
       run: |
-        # curl -L -o windows/htmlhelp.exe http://web.archive.org/web/20160201063255/http://download.microsoft.com/download/0/A/9/0A939EF6-E31C-430F-A3DF-DFAE7960D564/htmlhelp.exe
-        ./windows/htmlhelp.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+        # curl -L -o third-party/htmlhelp.exe http://web.archive.org/web/20160201063255/http://download.microsoft.com/download/0/A/9/0A939EF6-E31C-430F-A3DF-DFAE7960D564/htmlhelp.exe
+        ./third-party/htmlhelp.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
       shell: pwsh
 
     - name: Verify hhc.exe is installed
@@ -1070,8 +1070,8 @@ jobs:
       if: matrix.platform == 'windows'
       shell: cmd
       run: |
-        tar -zxf zlib-${{ env.ZLIB_VERSION }}.tar.gz
-        cd zlib-${{ env.ZLIB_VERSION }}
+        tar -zxf third-party\zlib-${{ env.ZLIB_VERSION }}.tar.gz
+        cd third-party\zlib-${{ env.ZLIB_VERSION }}
         @rem nmake -f win32\Makefile.msc LOC="-MT" all
         nmake -f win32\Makefile.msc LOC="-MT" zlib.lib
 
@@ -1327,8 +1327,8 @@ jobs:
               -DQt6Core_DIR=${{ github.workspace }}\qt6-install\lib\cmake\Qt6Core ^
               -DQt6Gui_DIR=${{ github.workspace }}\qt6-install\lib\cmake\Qt6Gui ^
               -DQt6Widgets_DIR=${{ github.workspace }}\qt6-install\lib\cmake\Qt6Widgets ^
-              -DZLIB_LIBRARY=${{ github.workspace }}\zlib-${{ env.ZLIB_VERSION }}\zlib.lib ^
-              -DZLIB_INCLUDE_DIR=${{ github.workspace }}\zlib-${{ env.ZLIB_VERSION }}\include
+              -DZLIB_LIBRARY=${{ github.workspace }}\third-party\zlib-${{ env.ZLIB_VERSION }}\zlib.lib ^
+              -DZLIB_INCLUDE_DIR=${{ github.workspace }}\third-party\zlib-${{ env.ZLIB_VERSION }}\include
       shell: cmd
 
 #------------------------------------- build targets
@@ -1514,10 +1514,10 @@ jobs:
 
         # create DMG file
         mkdir image
-        bunzip2 -k macosx/template.sparseimage.bz2
-        hdiutil attach macosx/template.sparseimage -noautoopen -quiet -mountpoint image
-        cp -a macosx/Doxygen.app image
-        #cp -a macosx/Readme.rtf image
+        bunzip2 -k macos/template.sparseimage.bz2
+        hdiutil attach macos/template.sparseimage -noautoopen -quiet -mountpoint image
+        cp -a macos/Doxygen.app image
+        #cp -a macos/Readme.rtf image
         mkdir -p image/Doxygen.app/Contents/MacOS
         sed -i -e "s/\$VERSION/${{ steps.doxygen-version.outputs.version }}/g" image/Doxygen.app/Contents/Info.plist
         cp doxygen/build/bin/doxygen        image/Doxygen.app/Contents/Resources
@@ -1587,7 +1587,7 @@ jobs:
         /usr/sbin/diskutil rename image Doxygen
         hdiutil detach image
 
-        hdiutil convert -format UDCO -o installer/Doxygen-${{ steps.doxygen-version.outputs.version }}-${{ matrix.cpu }}.dmg macosx/template.sparseimage
+        hdiutil convert -format UDCO -o installer/Doxygen-${{ steps.doxygen-version.outputs.version }}-${{ matrix.cpu }}.dmg macos/template.sparseimage
         xattr -c installer/Doxygen-${{ steps.doxygen-version.outputs.version }}-${{ matrix.cpu }}.dmg
 
         # create zip with binaries
