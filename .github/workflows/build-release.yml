@@ -40,7 +40,7 @@ jobs:
 #===============================================================
   build-llvm:
     name: LLVM (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }} # https://github.com/actions/runner-images#available-images
     strategy:
       fail-fast: false
       matrix:
@@ -282,7 +282,7 @@ jobs:
 
   build-xapian:
     name: Xapian (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }} # https://github.com/actions/runner-images#available-images
     strategy:
       fail-fast: false
       matrix:
@@ -520,7 +520,7 @@ jobs:
 
   build-qt6:
     name: Qt6 (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }} # https://github.com/actions/runner-images#available-images
     strategy:
       fail-fast: false
       matrix:
@@ -820,7 +820,7 @@ jobs:
 #===============================================================
   build-doxygen:
     name: Doxygen (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }} # https://github.com/actions/runner-images#available-images
     needs: [build-llvm, build-xapian, build-qt6]
     # 'actions: read' is required by the SignPath GitHub Action to download the
     # unsigned artifact that gets submitted for code signing (Windows only).
@@ -1429,7 +1429,7 @@ jobs:
         retention-days: 1
 
     - name: Submit executables for signing (Windows)
-      if: matrix.platform == 'windows'
+      if: matrix.platform == 'windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
       id: sign-executables
       uses: signpath/github-action-submit-signing-request@v2
       with:
@@ -1443,7 +1443,7 @@ jobs:
         output-artifact-directory: signed/executables
 
     - name: Replace executables with signed ones (Windows)
-      if: matrix.platform == 'windows'
+      if: matrix.platform == 'windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
       run: |
         Copy-Item -Path 'signed\executables\*' -Destination 'doxygen-install\bin' -Force
       shell: powershell
@@ -1487,7 +1487,7 @@ jobs:
         retention-days: 1
 
     - name: Submit installer for signing (Windows)
-      if: matrix.platform == 'windows'
+      if: matrix.platform == 'windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
       id: sign-installer
       uses: signpath/github-action-submit-signing-request@v2
       with:
@@ -1501,11 +1501,10 @@ jobs:
         output-artifact-directory: signed/installer
 
     - name: Replace installer with signed one (Windows)
-      if: matrix.platform == 'windows'
+      if: matrix.platform == 'windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
       run: |
         Copy-Item -Path 'signed\installer\doxygen-${{ steps.doxygen-version.outputs.version }}${{ matrix.setup_suffix }}-setup.exe' -Destination 'installer\doxygen-${{ steps.doxygen-version.outputs.version }}${{ matrix.setup_suffix }}-setup.exe' -Force
       shell: powershell
-
 
     - name: Create installer (macOS)
       if: matrix.platform == 'macos'
@@ -1525,11 +1524,10 @@ jobs:
         cp doxygen/build/bin/doxysearch.cgi image/Doxygen.app/Contents/Resources
         cp doxygen/build/bin/doxywizard     image/Doxygen.app/Contents/MacOS/Doxywizard
         xattr -c -r image/Doxygen.app
-
       shell: bash
 
     - name: Codesign executable (macOS)
-      if: matrix.platform == 'macos'
+      if: matrix.platform == 'macos' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
       env:
         MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
         MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
@@ -1578,7 +1576,6 @@ jobs:
         codesign -v image/Doxygen.app/Contents/Resources/doxysearch.cgi --verbose
         codesign -v image/Doxygen.app/Contents/MacOS/Doxywizard --verbose
         codesign -v image/Doxygen.app --verbose
-
       shell: bash
 
     - name: Create installer continued (macOS)
@@ -1600,7 +1597,7 @@ jobs:
       shell: bash
 
     - name: Notarization and Stapling (macOS)
-      if: matrix.platform == 'macos'
+      if: matrix.platform == 'macos' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
       env:
         MACOS_SIGNID: ${{ secrets.MACOS_SIGNID }}
         MACOS_NOTARIZATION_USER: ${{ secrets.MACOS_NOTARIZATION_USER }}
