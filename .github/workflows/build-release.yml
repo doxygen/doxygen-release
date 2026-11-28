@@ -355,12 +355,6 @@ jobs:
         with:
           arch: ${{ matrix.msvc_arch }}
 
-      - name: Download zlib (Windows)
-        if: matrix.platform == 'windows'
-        run: |
-          curl -L -o zlib.tgz https://zlib.net/zlib-${{ env.ZLIB_VERSION }}.tar.gz
-          tar zxvf zlib.tgz
-
       - name: Build zlib (Windows)
         if: matrix.platform == 'windows'
         shell: cmd
