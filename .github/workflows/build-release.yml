@@ -65,13 +65,15 @@ jobs:
             archive_format: zip
             llvm_version: 21.1.8
             msvc_arch: x64
-          - os: windows-11-arm
-            cpu: arm64
-            platform: windows
-            extension: .exe
-            archive_format: zip
-            llvm_version: 21.1.8
-            msvc_arch: arm64
+          # Disabled: MSVC hits an internal compiler error building libclang for Windows ARM64.
+          # Uncomment this entry to re-enable the Windows ARM64 build.
+#          - os: windows-11-arm
+#            cpu: arm64
+#            platform: windows
+#            extension: .exe
+#            archive_format: zip
+#            llvm_version: 21.1.8
+#            msvc_arch: arm64
           - os: macos-15
             cpu: arm
             platform: macos
@@ -303,12 +305,14 @@ jobs:
             extension: .exe
             archive_format: zip
             msvc_arch: x64
-          - os: windows-11-arm
-            cpu: arm64
-            platform: windows
-            extension: .exe
-            archive_format: zip
-            msvc_arch: arm64
+          # Disabled: MSVC hits an internal compiler error building libclang for Windows ARM64.
+          # Uncomment this entry to re-enable the Windows ARM64 build.
+#          - os: windows-11-arm
+#            cpu: arm64
+#            platform: windows
+#            extension: .exe
+#            archive_format: zip
+#            msvc_arch: arm64
           - os: macos-15
             cpu: arm
             platform: macos
@@ -544,14 +548,16 @@ jobs:
             archive_format: zip
             msvc_arch: x64
             qt_platform_args: -platform win32-msvc
-          - os: windows-11-arm
-            cpu: arm64
-            platform: windows
-            extension: .exe
-            archive_format: zip
-            msvc_arch: arm64
-            # Let Qt detect the native ARM64 mkspec; explicitly passing it enables cross-compilation.
-            qt_platform_args: ""
+          # Disabled: MSVC hits an internal compiler error building libclang for Windows ARM64.
+          # Uncomment this entry to re-enable the Windows ARM64 build.
+#          - os: windows-11-arm
+#            cpu: arm64
+#            platform: windows
+#            extension: .exe
+#            archive_format: zip
+#            msvc_arch: arm64
+#            # Let Qt detect the native ARM64 mkspec; explicitly passing it enables cross-compilation.
+#            qt_platform_args: ""
           - os: macos-15
             cpu: arm
             platform: macos
@@ -852,15 +858,17 @@ jobs:
             llvm_version: 21.1.8
             msvc_arch: x64
             package_arch: x64
-          - os: windows-11-arm
-            cpu: arm64
-            platform: windows
-            extension: .exe
-            archive_format: zip
-            llvm_version: 21.1.8
-            msvc_arch: arm64
-            package_arch: arm64
-            setup_suffix: -arm64
+          # Disabled: MSVC hits an internal compiler error building libclang for Windows ARM64.
+          # Uncomment this entry to re-enable the Windows ARM64 build.
+#          - os: windows-11-arm
+#            cpu: arm64
+#            platform: windows
+#            extension: .exe
+#            archive_format: zip
+#            llvm_version: 21.1.8
+#            msvc_arch: arm64
+#            package_arch: arm64
+#            setup_suffix: -arm64
           - os: macos-15
             cpu: arm
             platform: macos
