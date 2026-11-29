@@ -158,7 +158,7 @@ jobs:
 #------------------------------------- configure LLVM
 
     - name: Configure CMake for LLVM (Linux/macOS)
-      if: steps.cache-llvm-install.outputs.cache-hit != 'true' && runner.os != 'Windows'
+      if: runner.os != 'Windows' && steps.cache-llvm-install.outputs.cache-hit != 'true'
       run: |
         # Verify LLVM source directory exists
         if [ ! -d "llvm-project/llvm" ]; then
@@ -201,7 +201,7 @@ jobs:
         arch: ${{ matrix.msvc_arch }}
 
     - name: Configure CMake for LLVM (Windows)
-      if: steps.cache-llvm-install.outputs.cache-hit != 'true' && runner.os == 'Windows'
+      if: runner.os == 'Windows' && steps.cache-llvm-install.outputs.cache-hit != 'true'
       run: |
         mkdir llvm-project
         mkdir llvm-project\build
@@ -682,7 +682,7 @@ jobs:
 #------------------------------------- configure Qt6 for building
 
     - name: Configure CMake for Qt6 Base (Windows)
-      if: steps.cache-qt6-install.outputs.cache-hit != 'true' && runner.os == 'Windows'
+      if: runner.os == 'Windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         rem Ensure CMake detects the native host even when tools run under x64 emulation.
         if "${{ matrix.cpu }}" == "arm64" set "PROCESSOR_ARCHITEW6432=ARM64"
@@ -693,7 +693,7 @@ jobs:
       shell: cmd
 
     - name: Configure CMake for Qt6 Base (Linux)
-      if: steps.cache-qt6-install.outputs.cache-hit != 'true' && runner.os == 'Linux'
+      if: runner.os == 'Linux' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         cd qt6-source/qtbase
         ./configure -static -static-runtime -release -prefix ${{ github.workspace }}/qt6-install -platform ${{ matrix.qt_platform }} -qt-zlib -qt-pcre -qt-libpng -qt-libjpeg -qt-freetype -opengl desktop -sql-sqlite -no-openssl -opensource -confirm-license -make libs -nomake tools -nomake tests
@@ -702,7 +702,7 @@ jobs:
       shell: bash
 
     - name: Configure CMake for Qt6 Base (macOS)
-      if: steps.cache-qt6-install.outputs.cache-hit != 'true' && runner.os == 'macOS'
+      if: runner.os == 'macOS' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         cd qt6-source/qtbase
         ./configure -static -static-runtime -release -prefix ${{ github.workspace }}/qt6-install -platform macx-clang -qt-zlib -qt-pcre -qt-libpng -qt-libjpeg -qt-freetype -opengl desktop -sql-sqlite -no-openssl -opensource -confirm-license -make libs -nomake tools -nomake tests
@@ -711,7 +711,7 @@ jobs:
       shell: bash
 
     - name: Configure CMake for Qt6 tools (Windows)
-      if: steps.cache-qt6-install.outputs.cache-hit != 'true' && runner.os == 'Windows'
+      if: runner.os == 'Windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         cd qt6-source\qttools
         call ${{ github.workspace }}\qt6-install\bin\qt-configure-module.bat .
@@ -720,7 +720,7 @@ jobs:
       shell: cmd
 
     - name: Configure CMake for Qt6 tools (Linux/macOS)
-      if: steps.cache-qt6-install.outputs.cache-hit != 'true' && runner.os != 'Windows'
+      if: runner.os != 'Windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         cd qt6-source/qttools
         ${{ github.workspace }}/qt6-install/bin/qt-configure-module .
@@ -729,7 +729,7 @@ jobs:
       shell: bash
 
     - name: Configure CMake for Qt6 SVG (Windows)
-      if: steps.cache-qt6-install.outputs.cache-hit != 'true' && runner.os == 'Windows'
+      if: runner.os == 'Windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         cd qt6-source\qtsvg
         call ${{ github.workspace }}\qt6-install\bin\qt-configure-module.bat .
@@ -738,7 +738,7 @@ jobs:
       shell: cmd
 
     - name: Configure CMake for Qt6 SVG (Linux/macOS)
-      if: steps.cache-qt6-install.outputs.cache-hit != 'true' && runner.os != 'Windows'
+      if: runner.os != 'Windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         cd qt6-source/qtsvg
         ${{ github.workspace }}/qt6-install/bin/qt-configure-module .
@@ -747,7 +747,7 @@ jobs:
       shell: bash
 
     - name: Configure CMake for Qt6 translations (Windows)
-      if: steps.cache-qt6-install.outputs.cache-hit != 'true' && runner.os == 'Windows'
+      if: runner.os == 'Windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         cd qt6-source\qttranslations
         call ${{ github.workspace }}\qt6-install\bin\qt-configure-module.bat .
@@ -756,7 +756,7 @@ jobs:
       shell: cmd
 
     - name: Configure CMake for Qt6 translations (Linux/macOS)
-      if: steps.cache-qt6-install.outputs.cache-hit != 'true' && runner.os != 'Windows'
+      if: runner.os != 'Windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         cd qt6-source/qttranslations
         ${{ github.workspace }}/qt6-install/bin/qt-configure-module .
