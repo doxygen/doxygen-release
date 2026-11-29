@@ -202,7 +202,7 @@ jobs:
 
     - name: Set up MSVC dev command prompt (Windows)
       if: matrix.platform == 'windows'
-      uses: ilammy/msvc-dev-cmd@v1
+      uses: TheMrMilchmann/setup-msvc-dev@v4
       with:
         arch: ${{ matrix.msvc_arch }}
 
@@ -355,7 +355,7 @@ jobs:
 
       - name: Set up MSVC dev command prompt (Windows)
         if: matrix.platform == 'windows'
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: TheMrMilchmann/setup-msvc-dev@v4
         with:
           arch: ${{ matrix.msvc_arch }}
 
@@ -621,7 +621,7 @@ jobs:
 
     - name: Set up MSVC dev command prompt (Windows)
       if: matrix.platform == 'windows'
-      uses: ilammy/msvc-dev-cmd@v1
+      uses: TheMrMilchmann/setup-msvc-dev@v4
       with:
         arch: ${{ matrix.msvc_arch }}
 
@@ -1029,7 +1029,7 @@ jobs:
 
     - name: Set up MSVC dev command prompt (Windows)
       if: matrix.platform == 'windows'
-      uses: ilammy/msvc-dev-cmd@v1
+      uses: TheMrMilchmann/setup-msvc-dev@v4
       with:
         arch: ${{ matrix.msvc_arch }}
 
