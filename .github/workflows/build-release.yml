@@ -20,18 +20,6 @@ env:
   XAPIAN_VERSION: 1.4.32
   QT6_VERSION: 6.10.3
   ZLIB_VERSION: 1.4
-  # SignPath (https://signpath.io) is used to code sign the Windows executables.
-  # These values identify the SignPath organization/project/artifact-configuration
-  # and can be overridden via repository variables, no workflow changes needed.
-  SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-  SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG || 'doxygen' }}
-  SIGNPATH_ARTIFACT_CONFIGURATION_BINARIES_SLUG: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_BINARIES_SLUG || 'windows-x64' }}
-  SIGNPATH_ARTIFACT_CONFIGURATION_INSTALLER_SLUG: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_INSTALLER_SLUG || 'windows-installer' }}
-  # 'test-signing' uses the self-signed test certificate provided by SignPath.
-  # Once SignPath has reviewed the setup and imported the production certificate,
-  # switch to production signing by setting the repository variable
-  # SIGNPATH_SIGNING_POLICY_SLUG to 'release-signing' (no workflow edit required).
-  SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'test-signing' }}
 
 jobs:
 
@@ -1406,6 +1394,18 @@ jobs:
     - name: Submit executables for signing (Windows)
       if: runner.os == 'Windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
       id: sign-executables
+      env:
+        # SignPath (https://signpath.io) is used to code sign the Windows executables.
+        # These values identify the SignPath organization/project/artifact-configuration
+        # and can be overridden via repository variables, no workflow changes needed.
+        SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+        SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG || 'doxygen' }}
+        SIGNPATH_ARTIFACT_CONFIGURATION_BINARIES_SLUG: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_BINARIES_SLUG || 'windows-x64' }}
+        # 'test-signing' uses the self-signed test certificate provided by SignPath.
+        # Once SignPath has reviewed the setup and imported the production certificate,
+        # switch to production signing by setting the repository variable
+        # SIGNPATH_SIGNING_POLICY_SLUG to 'release-signing' (no workflow edit required).
+        SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'test-signing' }}
       uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # 3.2
       with:
         api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -1464,6 +1464,18 @@ jobs:
     - name: Submit installer for signing (Windows)
       if: runner.os == 'Windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
       id: sign-installer
+      env:
+        # SignPath (https://signpath.io) is used to code sign the Windows executables.
+        # These values identify the SignPath organization/project/artifact-configuration
+        # and can be overridden via repository variables, no workflow changes needed.
+        SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+        SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG || 'doxygen' }}
+        SIGNPATH_ARTIFACT_CONFIGURATION_INSTALLER_SLUG: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_INSTALLER_SLUG || 'windows-installer' }}
+        # 'test-signing' uses the self-signed test certificate provided by SignPath.
+        # Once SignPath has reviewed the setup and imported the production certificate,
+        # switch to production signing by setting the repository variable
+        # SIGNPATH_SIGNING_POLICY_SLUG to 'release-signing' (no workflow edit required).
+        SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'test-signing' }}
       uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # 3.2
       with:
         api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
