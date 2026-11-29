@@ -17,8 +17,8 @@ permissions:
 
 env:
   BUILD_TYPE: Release
-  XAPIAN_VERSION: 1.4.29
-  QT6_VERSION: 6.10.0
+  XAPIAN_VERSION: 1.4.32
+  QT6_VERSION: 6.10.3
   ZLIB_VERSION: 1.4
   # SignPath (https://signpath.io) is used to code sign the Windows executables.
   # These values identify the SignPath organization/project/artifact-configuration
@@ -51,27 +51,44 @@ jobs:
             extension: ""
             archive_format: tar.gz
             llvm_version: 15.0.7
-          - os: windows-latest
+          - os: ubuntu-22.04-arm
+            cpu: arm64
+            platform: linux
+            extension: ""
+            archive_format: tar.gz
+            llvm_version: 15.0.7
+            package_suffix: .arm64
+          - os: windows-2025
             cpu: intel
             platform: windows
             extension: .exe
             archive_format: zip
-            llvm_version: 21.1.5
+            llvm_version: 21.1.8
+            msvc_arch: x64
+          # Disabled: MSVC hits an internal compiler error building libclang for Windows ARM64.
+          # Uncomment this entry to re-enable the Windows ARM64 build.
+#          - os: windows-11-arm
+#            cpu: arm64
+#            platform: windows
+#            extension: .exe
+#            archive_format: zip
+#            llvm_version: 21.1.8
+#            msvc_arch: arm64
           - os: macos-15
             cpu: arm
             platform: macos
             extension: ""
             archive_format: tar.gz
-            llvm_version: 21.1.5
+            llvm_version: 21.1.8
           - os: macos-15-intel
             cpu: intel
             platform: macos
             extension: ""
             archive_format: tar.gz
-            llvm_version: 21.1.5
+            llvm_version: 21.1.8
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
 #------------------------------------- setup Linux environment for LLVM
 
@@ -127,7 +144,7 @@ jobs:
 
     - name: Cache LLVM install
       id: cache-llvm-install
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: llvm-install
         key: llvm-install-${{ steps.llvm-version.outputs.tag }}-${{ matrix.os }}
@@ -185,7 +202,9 @@ jobs:
 
     - name: Set up MSVC dev command prompt (Windows)
       if: matrix.platform == 'windows'
-      uses: ilammy/msvc-dev-cmd@v1
+      uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+      with:
+        arch: ${{ matrix.msvc_arch }}
 
     - name: Configure CMake for LLVM (Windows)
       if: steps.cache-llvm-install.outputs.cache-hit != 'true' && matrix.platform == 'windows'
@@ -253,7 +272,7 @@ jobs:
 #------------------------------------- upload LLVM artifacts
 
     - name: Upload LLVM static build
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: llvm-static-${{ steps.llvm-version.outputs.version }}-${{ matrix.os }}
         path: llvm-static-${{ steps.llvm-version.outputs.version }}-${{ matrix.os }}.${{ matrix.archive_format }}
@@ -275,11 +294,25 @@ jobs:
             platform: linux
             extension: ""
             archive_format: tar.gz
-          - os: windows-latest
+          - os: ubuntu-22.04-arm
+            cpu: arm64
+            platform: linux
+            extension: ""
+            archive_format: tar.gz
+          - os: windows-2025
             cpu: intel
             platform: windows
             extension: .exe
             archive_format: zip
+            msvc_arch: x64
+          # Disabled: MSVC hits an internal compiler error building libclang for Windows ARM64.
+          # Uncomment this entry to re-enable the Windows ARM64 build.
+#          - os: windows-11-arm
+#            cpu: arm64
+#            platform: windows
+#            extension: .exe
+#            archive_format: zip
+#            msvc_arch: arm64
           - os: macos-15
             cpu: arm
             platform: macos
@@ -293,7 +326,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
 #------------------------------------- setup Linux environment for Xapian
 
@@ -322,24 +355,21 @@ jobs:
 
       - name: Set up MSVC dev command prompt (Windows)
         if: matrix.platform == 'windows'
-        uses: ilammy/msvc-dev-cmd@v1
-
-      - name: Download zlib (Windows)
-        if: matrix.platform == 'windows'
-        run: |
-          curl -L -o zlib.tgz https://zlib.net/zlib-${{ env.ZLIB_VERSION }}.tar.gz
-          tar zxvf zlib.tgz
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: ${{ matrix.msvc_arch }}
 
       - name: Build zlib (Windows)
         if: matrix.platform == 'windows'
         shell: cmd
         run: |
+          tar -zxf zlib-${{ env.ZLIB_VERSION }}.tar.gz
           cd zlib-${{ env.ZLIB_VERSION }}
           @rem nmake -f win32\Makefile.msc LOC="-MT" all
           nmake -f win32\Makefile.msc LOC="-MT" zlib.lib
 
       - name: Install MSYS2 (Windows)
-        uses: msys2/setup-msys2@v2
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
         if: matrix.platform == 'windows'
         with:
           update: true
@@ -411,6 +441,7 @@ jobs:
           export CXX="./compile cl -nologo"
           export CXXFLAGS="-EHsc"
           export AR="lib"
+          export RANLIB=":"
           export LD="link"
           export NM="dumpbin"
           export CPPFLAGS="-I../../zlib-${{ env.ZLIB_VERSION }}"
@@ -481,7 +512,7 @@ jobs:
 #------------------------------------- upload Xapian build artifacts
 
       - name: Upload Xapian static build
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: xapian-static-${{ steps.xapian-version.outputs.version }}-${{ matrix.os }}
           path: xapian-static-${{ steps.xapian-version.outputs.version }}-${{ matrix.os }}.${{ matrix.archive_format }}
@@ -503,11 +534,30 @@ jobs:
             platform: linux
             extension: ""
             archive_format: tar.gz
-          - os: windows-latest
+            qt_platform: linux-g++-64
+          - os: ubuntu-22.04-arm
+            cpu: arm64
+            platform: linux
+            extension: ""
+            archive_format: tar.gz
+            qt_platform: linux-g++
+          - os: windows-2025
             cpu: intel
             platform: windows
             extension: .exe
             archive_format: zip
+            msvc_arch: x64
+            qt_platform_args: -platform win32-msvc
+          # Disabled: MSVC hits an internal compiler error building libclang for Windows ARM64.
+          # Uncomment this entry to re-enable the Windows ARM64 build.
+#          - os: windows-11-arm
+#            cpu: arm64
+#            platform: windows
+#            extension: .exe
+#            archive_format: zip
+#            msvc_arch: arm64
+#            # Let Qt detect the native ARM64 mkspec; explicitly passing it enables cross-compilation.
+#            qt_platform_args: ""
           - os: macos-15
             cpu: arm
             platform: macos
@@ -520,7 +570,7 @@ jobs:
             archive_format: tar.gz
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
 #------------------------------------- setup Linux environment for Qt6
 
@@ -571,7 +621,10 @@ jobs:
 
     - name: Set up MSVC dev command prompt (Windows)
       if: matrix.platform == 'windows'
-      uses: ilammy/msvc-dev-cmd@v1
+
+      uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+      with:
+        arch: ${{ matrix.msvc_arch }}
 
 #------------------------------------- setup macOS environment for Qt6
 
@@ -598,7 +651,7 @@ jobs:
 
     - name: Cache Qt6 install
       id: cache-qt6-install
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: qt6-install
         key: qt6-install-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}
@@ -650,8 +703,10 @@ jobs:
     - name: Configure CMake for Qt6 Base (Windows)
       if: steps.cache-qt6-install.outputs.cache-hit != 'true' && matrix.platform == 'windows'
       run: |
+        rem Ensure CMake detects the native host even when tools run under x64 emulation.
+        if "${{ matrix.cpu }}" == "arm64" set "PROCESSOR_ARCHITEW6432=ARM64"
         cd qt6-source\qtbase
-        call configure.bat -static -static-runtime -release -prefix ${{ github.workspace }}\qt6-install -platform win32-msvc -qt-zlib -qt-pcre -qt-libpng -qt-libjpeg -qt-freetype -opengl desktop -sql-sqlite -sql-odbc -no-openssl -opensource -confirm-license -make libs -nomake tools -nomake tests
+        call configure.bat -static -static-runtime -release -prefix ${{ github.workspace }}\qt6-install ${{ matrix.qt_platform_args }} -qt-zlib -qt-pcre -qt-libpng -qt-libjpeg -qt-freetype -opengl desktop -sql-sqlite -sql-odbc -no-openssl -opensource -confirm-license -make libs -nomake tools -nomake tests
         cmake --build . --parallel
         cmake --install .
       shell: cmd
@@ -660,7 +715,7 @@ jobs:
       if: steps.cache-qt6-install.outputs.cache-hit != 'true' && matrix.platform == 'linux'
       run: |
         cd qt6-source/qtbase
-        ./configure -static -static-runtime -release -prefix ${{ github.workspace }}/qt6-install -platform linux-g++-64 -qt-zlib -qt-pcre -qt-libpng -qt-libjpeg -qt-freetype -opengl desktop -sql-sqlite -no-openssl -opensource -confirm-license -make libs -nomake tools -nomake tests
+        ./configure -static -static-runtime -release -prefix ${{ github.workspace }}/qt6-install -platform ${{ matrix.qt_platform }} -qt-zlib -qt-pcre -qt-libpng -qt-libjpeg -qt-freetype -opengl desktop -sql-sqlite -no-openssl -opensource -confirm-license -make libs -nomake tools -nomake tests
         cmake --build . --parallel
         cmake --install .
       shell: bash
@@ -761,7 +816,7 @@ jobs:
 #------------------------------------- upload the Qt6 build artifacts
 
     - name: Upload Qt6 static build
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: qt6-static-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}
         path: qt6-static-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}.${{ matrix.archive_format }}
@@ -789,28 +844,48 @@ jobs:
             extension: ""
             archive_format: tar.gz
             llvm_version: 15.0.7
-          - os: windows-latest
+          - os: ubuntu-22.04-arm
+            cpu: arm64
+            platform: linux
+            extension: ""
+            archive_format: tar.gz
+            llvm_version: 15.0.7
+            package_suffix: .arm64
+          - os: windows-2025
             cpu: intel
             platform: windows
             extension: .exe
             archive_format: zip
-            llvm_version: 21.1.5
+            llvm_version: 21.1.8
+            msvc_arch: x64
+            package_arch: x64
+          # Disabled: MSVC hits an internal compiler error building libclang for Windows ARM64.
+          # Uncomment this entry to re-enable the Windows ARM64 build.
+#          - os: windows-11-arm
+#            cpu: arm64
+#            platform: windows
+#            extension: .exe
+#            archive_format: zip
+#            llvm_version: 21.1.8
+#            msvc_arch: arm64
+#            package_arch: arm64
+#            setup_suffix: -arm64
           - os: macos-15
             cpu: arm
             platform: macos
             extension: ""
             archive_format: tar.gz
-            llvm_version: 21.1.5
+            llvm_version: 21.1.8
           - os: macos-15-intel
             cpu: intel
             platform: macos
             extension: ""
             archive_format: tar.gz
-            llvm_version: 21.1.5
+            llvm_version: 21.1.8
 
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
 #------------------------------------- setup Linux environment
 
@@ -879,7 +954,7 @@ jobs:
 
     - name: Install MikTeX (Windows)
       if: matrix.platform == 'windows'
-      uses: nick-invision/retry@v4
+      uses: nick-invision/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
       with:
         timeout_minutes: 15
         max_attempts: 5
@@ -955,7 +1030,9 @@ jobs:
 
     - name: Set up MSVC dev command prompt (Windows)
       if: matrix.platform == 'windows'
-      uses: ilammy/msvc-dev-cmd@v1
+      uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+      with:
+        arch: ${{ matrix.msvc_arch }}
 
 #------------------------------------- install HtmlHelp compiler for Windows
 
@@ -998,16 +1075,11 @@ jobs:
 
 #------------------------------------- get and install static libz for Windows
 
-    - name: Download zlib (Windows)
-      if: matrix.platform == 'windows'
-      run: |
-        curl -L -o zlib.tgz https://zlib.net/zlib-${{ env.ZLIB_VERSION }}.tar.gz
-        tar zxvf zlib.tgz
-
     - name: Build zlib (Windows)
       if: matrix.platform == 'windows'
       shell: cmd
       run: |
+        tar -zxf zlib-${{ env.ZLIB_VERSION }}.tar.gz
         cd zlib-${{ env.ZLIB_VERSION }}
         @rem nmake -f win32\Makefile.msc LOC="-MT" all
         nmake -f win32\Makefile.msc LOC="-MT" zlib.lib
@@ -1072,7 +1144,7 @@ jobs:
 #------------------------------------- prepare libclang dependency
 #
     - name: Download LLVM artifacts
-      uses: actions/download-artifact@v8
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: llvm-static-${{ matrix.llvm_versioN }}-${{ matrix.os }}
         path: llvm-artifact
@@ -1116,7 +1188,7 @@ jobs:
 #------------------------------------- prepare Qt dependency
 
     - name: Download Qt6 artifacts
-      uses: actions/download-artifact@v8
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: qt6-static-${{ env.QT6_VERSION }}-${{ matrix.os }}
         path: qt6-artifact
@@ -1153,7 +1225,7 @@ jobs:
 #------------------------------------- prepare Xapian dependency
 
     - name: Download Xapian artifacts
-      uses: actions/download-artifact@v8
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: xapian-static-${{ env.XAPIAN_VERSION }}-${{ matrix.os }}
         path: xapian-artifact
@@ -1194,7 +1266,7 @@ jobs:
       run: |
         mkdir -p doxygen/build
         cd doxygen/build
-        UUID_FLAG="-DUUID_LIB=/lib/x86_64-linux-gnu/libuuid.a"
+        UUID_FLAG="-DUUID_LIB=/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)/libuuid.a"
         echo "UUID_FLAG=$UUID_FLAG"
         cmake .. -G "Unix Makefiles" \
           -DCMAKE_BUILD_TYPE="${{ env.BUILD_TYPE }}" \
@@ -1335,9 +1407,12 @@ jobs:
         subst R: ${{ github.workspace }}
         mkdir installer
         copy R:\llvm-install\bin\libclang.dll ${{ github.workspace }}\doxygen-install\bin
-        editbin R:\doxygen-install\bin\doxygen.exe /SUBSYSTEM:CONSOLE,6.00 /OSVERSION:5.1
-        editbin R:\doxygen-install\bin\doxyindexer.exe /SUBSYSTEM:CONSOLE,6.00 /OSVERSION:5.1
-        editbin R:\doxygen-install\bin\doxysearch.cgi.exe /SUBSYSTEM:CONSOLE,6.00 /OSVERSION:5.1
+        # the minimum OS version override only applies to the x64 executables
+        if ('${{ matrix.cpu }}' -eq 'intel') {
+          editbin R:\doxygen-install\bin\doxygen.exe /SUBSYSTEM:CONSOLE,6.00 /OSVERSION:5.1
+          editbin R:\doxygen-install\bin\doxyindexer.exe /SUBSYSTEM:CONSOLE,6.00 /OSVERSION:5.1
+          editbin R:\doxygen-install\bin\doxysearch.cgi.exe /SUBSYSTEM:CONSOLE,6.00 /OSVERSION:5.1
+        }
       shell: powershell
 
 #------------------------------------- sign the Windows executables via SignPath
@@ -1352,9 +1427,9 @@ jobs:
     - name: Upload unsigned executables (Windows)
       if: matrix.platform == 'windows'
       id: upload-unsigned-executables
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: doxygen-${{ steps.doxygen-version.outputs.version }}-windows-unsigned-executables
+        name: doxygen-${{ steps.doxygen-version.outputs.version }}-windows-unsigned-executables-${{ matrix.cpu }}
         path: |
           doxygen-install/bin/doxygen.exe
           doxygen-install/bin/doxyindexer.exe
@@ -1365,7 +1440,7 @@ jobs:
     - name: Submit executables for signing (Windows)
       if: matrix.platform == 'windows'
       id: sign-executables
-      uses: signpath/github-action-submit-signing-request@v3
+      uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # 3.2
       with:
         api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
         organization-id: ${{ env.SIGNPATH_ORGANIZATION_ID }}
@@ -1393,7 +1468,9 @@ jobs:
           Write-Error "ISCC.exe not found. Checked: $($possible -join '; ') and PATH."
           exit 1
         }
-        & iscc 'doxygen-versioned.iss'
+        $isccArgs = @()
+        if ('${{ matrix.cpu }}' -eq 'arm64') { $isccArgs += '/DARM64' }
+        & iscc @isccArgs 'doxygen-versioned.iss'
         if ($LASTEXITCODE -ne 0) { Write-Error "ISCC failed with exit code $LASTEXITCODE"; exit $LASTEXITCODE }
         $doxygen_chm_files = @(
           'R:\doxygen-install\share\doc\packages\doxygen\doxygen_manual.chm'
@@ -1406,22 +1483,22 @@ jobs:
           'R:\doxygen-install\bin\doxygen.exe'
           'R:\doxygen-install\bin\libclang.dll'
         )
-        Compress-Archive -Path $doxygen_zip_files -DestinationPath 'R:\installer\doxygen-${{ steps.doxygen-version.outputs.version }}.windows.x64.bin.zip' -Force
+        Compress-Archive -Path $doxygen_zip_files -DestinationPath 'R:\installer\doxygen-${{ steps.doxygen-version.outputs.version }}.windows.${{ matrix.package_arch }}.bin.zip' -Force
       shell: powershell
 
     - name: Upload unsigned installer (Windows)
       if: matrix.platform == 'windows'
       id: upload-unsigned-installer
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: doxygen-${{ steps.doxygen-version.outputs.version }}-windows-unsigned-installer
-        path: installer/doxygen-${{ steps.doxygen-version.outputs.version }}-setup.exe
+        name: doxygen-${{ steps.doxygen-version.outputs.version }}-windows-unsigned-installer-${{ matrix.cpu }}
+        path: installer/doxygen-${{ steps.doxygen-version.outputs.version }}${{ matrix.setup_suffix }}-setup.exe
         retention-days: 1
 
     - name: Submit installer for signing (Windows)
       if: matrix.platform == 'windows'
       id: sign-installer
-      uses: signpath/github-action-submit-signing-request@v3
+      uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # 3.2
       with:
         api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
         organization-id: ${{ env.SIGNPATH_ORGANIZATION_ID }}
@@ -1435,7 +1512,7 @@ jobs:
     - name: Replace installer with signed one (Windows)
       if: matrix.platform == 'windows'
       run: |
-        Copy-Item -Path 'signed\installer\doxygen-${{ steps.doxygen-version.outputs.version }}-setup.exe' -Destination 'installer\doxygen-${{ steps.doxygen-version.outputs.version }}-setup.exe' -Force
+        Copy-Item -Path 'signed\installer\doxygen-${{ steps.doxygen-version.outputs.version }}${{ matrix.setup_suffix }}-setup.exe' -Destination 'installer\doxygen-${{ steps.doxygen-version.outputs.version }}${{ matrix.setup_suffix }}-setup.exe' -Force
       shell: powershell
 
 
@@ -1585,63 +1662,63 @@ jobs:
         cp doxygen/build/bin/doxywizard $DESTDIR/bin
         cp doxygen/build/man/*.1 $DESTDIR/man/man1
         gzip $DESTDIR/man/man1/*
-        tar -C package -z -c -v -f installer/doxygen-$VERSION.linux.bin.tar.gz doxygen-$VERSION
+        tar -C package -z -c -v -f installer/doxygen-$VERSION.linux${{ matrix.package_suffix }}.bin.tar.gz doxygen-$VERSION
       shell: bash
 
 #------------------------------------- upload individual artifacts
 
     - name: Upload Doxygen build (Windows/setup.exe)
       if: matrix.platform == 'windows'
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: doxygen-${{ steps.doxygen-version.outputs.version }}-setup.exe
-        path: installer/doxygen-${{ steps.doxygen-version.outputs.version }}-setup.exe
+        name: doxygen-${{ steps.doxygen-version.outputs.version }}${{ matrix.setup_suffix }}-setup.exe
+        path: installer/doxygen-${{ steps.doxygen-version.outputs.version }}${{ matrix.setup_suffix }}-setup.exe
 
     - name: Upload Doxygen build (Windows/doxygen-x64.zip)
       if: matrix.platform == 'windows'
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: doxygen-${{ steps.doxygen-version.outputs.version }}.windows.x64.bin.zip
-        path: installer/doxygen-${{ steps.doxygen-version.outputs.version }}.windows.x64.bin.zip
+        name: doxygen-${{ steps.doxygen-version.outputs.version }}.windows.${{ matrix.package_arch }}.bin.zip
+        path: installer/doxygen-${{ steps.doxygen-version.outputs.version }}.windows.${{ matrix.package_arch }}.bin.zip
 
     - name: Upload Doxygen build (Windows/doxygen_manual.chm)
-      if: matrix.platform == 'windows'
-      uses: actions/upload-artifact@v7
+      if: matrix.platform == 'windows' && matrix.cpu == 'intel'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: doxygen_manual-${{ steps.doxygen-version.outputs.version }}.chm.zip
         path: installer/doxygen_manual-${{ steps.doxygen-version.outputs.version }}.chm.zip
 
     - name: Upload Doxygen build (macOS/doxygen.dmg)
       if: matrix.platform == 'macos'
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: Doxygen-${{ steps.doxygen-version.outputs.version }}-${{ matrix.cpu }}.dmg
         path: installer/Doxygen-${{ steps.doxygen-version.outputs.version }}-${{ matrix.cpu }}.dmg
 
     - name: Upload Doxygen build (macOS/doxygen-mac.zip)
       if: matrix.platform == 'macos'
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: doxygen-${{ steps.doxygen-version.outputs.version }}-mac-${{ matrix.cpu }}.zip
         path: installer/doxygen-${{ steps.doxygen-version.outputs.version }}-mac-${{ matrix.cpu }}.zip
 
     - name: Upload Doxygen build (Linux/doxygen.src.tar.gz)
-      if: matrix.platform == 'linux'
-      uses: actions/upload-artifact@v7
+      if: matrix.platform == 'linux' && matrix.cpu == 'intel'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: doxygen-${{ steps.doxygen-version.outputs.version }}.src.tar.gz
         path: installer/doxygen-${{ steps.doxygen-version.outputs.version }}.src.tar.gz
 
     - name: Upload Doxygen build (Linux/doxygen.linux.bin.tar.gz)
       if: matrix.platform == 'linux'
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: doxygen-${{ steps.doxygen-version.outputs.version }}.linux.bin.tar.gz
-        path: installer/doxygen-${{ steps.doxygen-version.outputs.version }}.linux.bin.tar.gz
+        name: doxygen-${{ steps.doxygen-version.outputs.version }}.linux${{ matrix.package_suffix }}.bin.tar.gz
+        path: installer/doxygen-${{ steps.doxygen-version.outputs.version }}.linux${{ matrix.package_suffix }}.bin.tar.gz
 
     - name: Upload Doxygen build (Linux/doxygen_manual.pdf.zip)
-      if: matrix.platform == 'linux'
-      uses: actions/upload-artifact@v7
+      if: matrix.platform == 'linux' && matrix.cpu == 'intel'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: doxygen_manual-${{ steps.doxygen-version.outputs.version }}.pdf.zip
         path: installer/doxygen_manual-${{ steps.doxygen-version.outputs.version }}.pdf.zip
