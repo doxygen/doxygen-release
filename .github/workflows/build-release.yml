@@ -1175,7 +1175,7 @@ jobs:
         mkdir -p xapian-install
         ls xapian-artifact
         # Extract the tar.gz archive to the install directory
-          tar -xzf xapian-artifact/xapian-static-$XAPIAN_VERSION-${{ matrix.os }}.tar.gz -C xapian-install
+        tar -xzf xapian-artifact/xapian-static-$XAPIAN_VERSION-${{ matrix.os }}.tar.gz -C xapian-install
         ls xapian-install
       shell: bash
 
