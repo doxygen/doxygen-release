@@ -339,7 +339,7 @@ jobs:
         shell: cmd
         run: |
           tar -zxf third-party/zlib-${{ env.ZLIB_VERSION }}.tar.gz
-          cd third-party\zlib-${{ env.ZLIB_VERSION }}
+          cd zlib-${{ env.ZLIB_VERSION }}
           @rem nmake -f win32\Makefile.msc LOC="-MT" all
           nmake -f win32\Makefile.msc LOC="-MT" zlib.lib
 
@@ -1041,7 +1041,7 @@ jobs:
       shell: cmd
       run: |
         tar -zxf third-party/zlib-${{ env.ZLIB_VERSION }}.tar.gz
-        cd third-party\zlib-${{ env.ZLIB_VERSION }}
+        cd zlib-${{ env.ZLIB_VERSION }}
         @rem nmake -f win32\Makefile.msc LOC="-MT" all
         nmake -f win32\Makefile.msc LOC="-MT" zlib.lib
 
