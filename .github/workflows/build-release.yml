@@ -338,7 +338,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: cmd
         run: |
-          tar -zxf third-party\zlib-${{ env.ZLIB_VERSION }}.tar.gz
+          tar -zxf third-party/zlib-${{ env.ZLIB_VERSION }}.tar.gz
           cd third-party\zlib-${{ env.ZLIB_VERSION }}
           @rem nmake -f win32\Makefile.msc LOC="-MT" all
           nmake -f win32\Makefile.msc LOC="-MT" zlib.lib
@@ -1040,7 +1040,7 @@ jobs:
       if: runner.os == 'Windows'
       shell: cmd
       run: |
-        tar -zxf third-party\zlib-${{ env.ZLIB_VERSION }}.tar.gz
+        tar -zxf third-party/zlib-${{ env.ZLIB_VERSION }}.tar.gz
         cd third-party\zlib-${{ env.ZLIB_VERSION }}
         @rem nmake -f win32\Makefile.msc LOC="-MT" all
         nmake -f win32\Makefile.msc LOC="-MT" zlib.lib
