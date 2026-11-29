@@ -418,8 +418,8 @@ jobs:
           export RANLIB=":"
           export LD="link"
           export NM="dumpbin"
-          export CPPFLAGS="-I../../third-party/zlib-${{ env.ZLIB_VERSION }}"
-          export LDFLAGS="-I../../third-party/zlib-${{ env.ZLIB_VERSION }}"
+          export CPPFLAGS="-I../../zlib-${{ env.ZLIB_VERSION }}"
+          export LDFLAGS="-I../../zlib-${{ env.ZLIB_VERSION }}"
           export PREFIX_UNIX="$(cygpath $PREFIX)"
           echo "prefix=$PREFIX_UNIX"
           ./configure --enable-static=yes --enable-shared=no --prefix=$PREFIX_UNIX
@@ -440,7 +440,7 @@ jobs:
           set VERSION=${{ steps.xapian-version.outputs.version }}
           cd xapian\xapian-core-%VERSION%
           set PATH=C:\msys64\usr\bin;%PATH%
-          set LIB=..\..\third-party\zlib-${{ env.ZLIB_VERSION }};%LIB%
+          set LIB=..\..\zlib-${{ env.ZLIB_VERSION }};%LIB%
           set PREFIX=${{ github.workspace }}\xapian-install
           set MSYS2_PATH_TYPE=inherit
           bash -c "./run_me.sh"
@@ -1290,8 +1290,8 @@ jobs:
               -DQt6Core_DIR=${{ github.workspace }}\qt6-install\lib\cmake\Qt6Core ^
               -DQt6Gui_DIR=${{ github.workspace }}\qt6-install\lib\cmake\Qt6Gui ^
               -DQt6Widgets_DIR=${{ github.workspace }}\qt6-install\lib\cmake\Qt6Widgets ^
-              -DZLIB_LIBRARY=${{ github.workspace }}\third-party\zlib-${{ env.ZLIB_VERSION }}\zlib.lib ^
-              -DZLIB_INCLUDE_DIR=${{ github.workspace }}\third-party\zlib-${{ env.ZLIB_VERSION }}\include
+              -DZLIB_LIBRARY=${{ github.workspace }}\zlib-${{ env.ZLIB_VERSION }}\zlib.lib ^
+              -DZLIB_INCLUDE_DIR=${{ github.workspace }}\zlib-${{ env.ZLIB_VERSION }}\include
       shell: cmd
 
 #------------------------------------- build targets
