@@ -189,7 +189,6 @@ jobs:
           -DLLVM_LINK_LLVM_DYLIB=OFF \
           -DLIBCLANG_BUILD_STATIC=ON \
           -DCLANG_LINK_CLANG_DYLIB=OFF \
-          ${{ matrix.cmake_args }}
           cmake --build . --parallel 2
           cmake --install .
       shell: bash
@@ -414,7 +413,6 @@ jobs:
             --enable-static=yes \
             --enable-shared=no \
             --disable-documentation \
-            ${{ matrix.configure_args }}
         shell: bash
 
 #------------------------------------- configure Xapian build for Windows
