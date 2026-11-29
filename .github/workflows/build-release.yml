@@ -58,7 +58,7 @@ jobs:
             archive_format: tar.gz
             llvm_version: 15.0.7
             package_suffix: .arm64
-          - os: windows-latest
+          - os: windows-2025
             cpu: intel
             platform: windows
             extension: .exe
@@ -299,7 +299,7 @@ jobs:
             platform: linux
             extension: ""
             archive_format: tar.gz
-          - os: windows-latest
+          - os: windows-2025
             cpu: intel
             platform: windows
             extension: .exe
@@ -541,7 +541,7 @@ jobs:
             extension: ""
             archive_format: tar.gz
             qt_platform: linux-g++
-          - os: windows-latest
+          - os: windows-2025
             cpu: intel
             platform: windows
             extension: .exe
@@ -850,7 +850,7 @@ jobs:
             archive_format: tar.gz
             llvm_version: 15.0.7
             package_suffix: .arm64
-          - os: windows-latest
+          - os: windows-2025
             cpu: intel
             platform: windows
             extension: .exe
