@@ -183,7 +183,7 @@ jobs:
 
     - name: Set up MSVC dev command prompt (Windows)
       if: runner.os == 'Windows'
-      uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+      uses: TheMrMilchmann/setup-msvc-dev@b01428496a7be6ea8716337c299ffccc9fadc0c8 # v4.1.1
       with:
         arch: ${{ matrix.msvc_arch }}
 
@@ -330,7 +330,7 @@ jobs:
 
       - name: Set up MSVC dev command prompt (Windows)
         if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        uses: TheMrMilchmann/setup-msvc-dev@b01428496a7be6ea8716337c299ffccc9fadc0c8 # v4.1.1
         with:
           arch: ${{ matrix.msvc_arch }}
 
@@ -589,7 +589,7 @@ jobs:
 
     - name: Set up MSVC dev command prompt (Windows)
       if: runner.os == 'Windows'
-      uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+      uses: TheMrMilchmann/setup-msvc-dev@b01428496a7be6ea8716337c299ffccc9fadc0c8 # v4.1.1
       with:
         arch: ${{ matrix.msvc_arch }}
 
@@ -991,7 +991,7 @@ jobs:
 
     - name: Set up MSVC dev command prompt (Windows)
       if: runner.os == 'Windows'
-      uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+      uses: TheMrMilchmann/setup-msvc-dev@b01428496a7be6ea8716337c299ffccc9fadc0c8 # v4.1.1
       with:
         arch: ${{ matrix.msvc_arch }}
 
