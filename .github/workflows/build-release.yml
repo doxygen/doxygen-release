@@ -126,20 +126,6 @@ jobs:
         brew install cmake ninja
       shell: bash
 
-#------------------------------------- determine LLVM version to use
-
-    - name: Get latest LLVM release tag
-      id: llvm-version
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        set -euo pipefail
-        LATEST_TAG="llvmorg-${{ matrix.llvm_version }}"
-        echo "tag=$LATEST_TAG" >> $GITHUB_OUTPUT
-        VERSION=${LATEST_TAG#llvmorg-}
-        echo "version=$VERSION" >> $GITHUB_OUTPUT
-      shell: bash
-
 #------------------------------------- get LLVM sources to build
 
     - name: Cache LLVM install
@@ -147,13 +133,13 @@ jobs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: llvm-install
-        key: llvm-install-${{ steps.llvm-version.outputs.tag }}-${{ matrix.os }}
+        key: llvm-install-${{ matrix.llvm_version }}-${{ matrix.os }}
 
     - name: Download LLVM source code
       if: steps.cache-llvm-install.outputs.cache-hit != 'true'
       run: |
-        echo "Downloading LLVM ${{ steps.llvm-version.outputs.tag }}"
-        git clone --depth 1 --branch ${{ steps.llvm-version.outputs.tag }} https://github.com/llvm/llvm-project.git
+        echo "Downloading LLVM ${{ matrix.llvm_version }}"
+        git clone --depth 1 --branch ${{ matrix.llvm_version }} https://github.com/llvm/llvm-project.git
         if [ ! -d "llvm-project/llvm" ]; then
           echo "Error: LLVM source download failed or directory structure is incorrect"
           exit 1
@@ -260,13 +246,13 @@ jobs:
       if: matrix.platform != 'windows'
       run: |
         cd ${{ github.workspace }}
-        tar -czf llvm-static-${{ steps.llvm-version.outputs.version }}-${{ matrix.os }}.tar.gz -C llvm-install .
+        tar -czf llvm-static-${{ matrix.llvm_version }}-${{ matrix.os }}.tar.gz -C llvm-install .
       shell: bash
 
     - name: Create build artifact (Windows)
       if: matrix.platform == 'windows'
       run: |
-        Compress-Archive -Path 'llvm-install\\*' -DestinationPath 'llvm-static-${{ steps.llvm-version.outputs.version }}-${{ matrix.os }}.zip' -Force
+        Compress-Archive -Path 'llvm-install\\*' -DestinationPath 'llvm-static-${{ matrix.llvm_version }}-${{ matrix.os }}.zip' -Force
       shell: pwsh
 
 #------------------------------------- upload LLVM artifacts
@@ -274,8 +260,8 @@ jobs:
     - name: Upload LLVM static build
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: llvm-static-${{ steps.llvm-version.outputs.version }}-${{ matrix.os }}
-        path: llvm-static-${{ steps.llvm-version.outputs.version }}-${{ matrix.os }}.${{ matrix.archive_format }}
+        name: llvm-static-${{ matrix.llvm_version }}-${{ matrix.os }}
+        path: llvm-static-${{ matrix.llvm_version }}-${{ matrix.os }}.${{ matrix.archive_format }}
         retention-days: 30
 
 #===============================================================
@@ -390,27 +376,17 @@ jobs:
           brew install autoconf automake libtool libmagic
         shell: bash
 
-#------------------------------------- determine version of Xapian to use
-
-      - name: Get latest Xapian stable release tag
-        id: xapian-version
-        run: |
-          VERSION="${{ env.XAPIAN_VERSION }}"
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "Extracted version: $VERSION"
-        shell: bash
-
 #------------------------------------- download Xapian sources to build
 
       - name: Download Xapian source code
         run: |
-          VERSION="${{ steps.xapian-version.outputs.version }}"
-          echo "Downloading Xapian $VERSION"
+          echo "Downloading Xapian $XAPIAN_VERSION"
+          ARCHIVE="xapian-core-$XAPIAN_VERSION.tar.xz"
           mkdir xapian
           cd xapian
-          wget https://oligarchy.co.uk/xapian/$VERSION/xapian-core-$VERSION.tar.xz
-          tar -Jxf xapian-core-$VERSION.tar.xz
-          rm xapian-core-$VERSION.tar.xz
+          wget https://oligarchy.co.uk/xapian/$XAPIAN_VERSION/$ARCHIVE
+          tar -Jxf $ARCHIVE
+          rm $ARCHIVE
           echo "Xapian source downloaded successfully"
         shell: bash
 
@@ -419,8 +395,7 @@ jobs:
       - name: Configure Xapian (Linux/macOS)
         if: matrix.platform != 'windows'
         run: |
-          VERSION="${{ steps.xapian-version.outputs.version }}"
-          cd xapian/xapian-core-$VERSION
+          cd xapian/xapian-core-$XAPIAN_VERSION
           ./configure \
             --prefix=${{ github.workspace }}/xapian-install \
             --enable-static=yes \
@@ -434,8 +409,7 @@ jobs:
       - name: Write configure script (Windows)
         if: matrix.platform == 'windows'
         run: |
-          VERSION="${{ steps.xapian-version.outputs.version }}"
-          cd xapian/xapian-core-$VERSION
+          cd xapian/xapian-core-$XAPIAN_VERSION
           cat <<- 'EOF' > run_me.sh
           export CC="cl -nologo"
           export CXX="./compile cl -nologo"
@@ -444,8 +418,8 @@ jobs:
           export RANLIB=":"
           export LD="link"
           export NM="dumpbin"
-          export CPPFLAGS="-I../../third-party/zlib-${{ env.ZLIB_VERSION }}"
-          export LDFLAGS="-I../../third-party/zlib-${{ env.ZLIB_VERSION }}"
+          export CPPFLAGS="-I../../third-party/zlib-$ZLIB_VERSION"
+          export LDFLAGS="-I../../third-party/zlib-$ZLIB_VERSION"
           export PREFIX_UNIX="$(cygpath $PREFIX)"
           echo "prefix=$PREFIX_UNIX"
           ./configure --enable-static=yes --enable-shared=no --prefix=$PREFIX_UNIX
@@ -463,10 +437,9 @@ jobs:
         shell: cmd
         run: |
           @echo on
-          set VERSION=${{ steps.xapian-version.outputs.version }}
-          cd xapian\xapian-core-%VERSION%
+          cd xapian\xapian-core-%XAPIAN_VERSION%
           set PATH=C:\msys64\usr\bin;%PATH%
-          set LIB=..\..\third-party\zlib-${{ env.ZLIB_VERSION }};%LIB%
+          set LIB=..\..\third-party\zlib-%ZLIB_VERSION%;%LIB%
           set PREFIX=${{ github.workspace }}\xapian-install
           set MSYS2_PATH_TYPE=inherit
           bash -c "./run_me.sh"
@@ -474,8 +447,7 @@ jobs:
       - name: Build Xapian (Linux/macOS)
         if: matrix.platform != 'windows'
         run: |
-          VERSION="${{ steps.xapian-version.outputs.version }}"
-          cd xapian/xapian-core-$VERSION
+          cd xapian/xapian-core-$XAPIAN_VERSION
           make
           make install
         shell: bash
@@ -500,13 +472,13 @@ jobs:
         if: matrix.platform != 'windows'
         run: |
           cd ${{ github.workspace }}
-          tar -czf xapian-static-${{ steps.xapian-version.outputs.version }}-${{ matrix.os }}.tar.gz -C xapian-install .
+          tar -czf xapian-static-$XAPIAN_VERSION-${{ matrix.os }}.tar.gz -C xapian-install .
         shell: bash
 
       - name: Create build artifact (Windows)
         if: matrix.platform == 'windows'
         run: |
-          Compress-Archive -Path 'xapian-install\\*' -DestinationPath 'xapian-static-${{ steps.xapian-version.outputs.version }}-${{ matrix.os }}.zip' -Force
+          Compress-Archive -Path 'xapian-install\\*' -DestinationPath 'xapian-static-$XAPIAN_VERSION-${{ matrix.os }}.zip' -Force
         shell: pwsh
 
 #------------------------------------- upload Xapian build artifacts
@@ -514,8 +486,8 @@ jobs:
       - name: Upload Xapian static build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: xapian-static-${{ steps.xapian-version.outputs.version }}-${{ matrix.os }}
-          path: xapian-static-${{ steps.xapian-version.outputs.version }}-${{ matrix.os }}.${{ matrix.archive_format }}
+          name: xapian-static-$XAPIAN_VERSION-${{ matrix.os }}
+          path: xapian-static-$XAPIAN_VERSION-${{ matrix.os }}.${{ matrix.archive_format }}
           retention-days: 30
 
 #===============================================================
@@ -635,18 +607,6 @@ jobs:
         which ninja
       shell: bash
 
-#------------------------------------- determine Qt6 version to use
-
-    - name: Set Qt6 version
-      id: qt6-version
-      run: |
-        # Using a fixed Qt6 version for stability
-        # Update this version when a new Qt6 is released
-        VERSION="${{ env.QT6_VERSION }}"
-        echo "Qt6 version: $VERSION"
-        echo "version=$VERSION" >> $GITHUB_OUTPUT
-      shell: bash
-
 #------------------------------------- download Qt6 sources
 
     - name: Cache Qt6 install
@@ -654,14 +614,13 @@ jobs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: qt6-install
-        key: qt6-install-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}
+        key: qt6-install-$QT_VERSION-${{ matrix.os }}
 
     - name: Download Qt6 source code
       if: steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
-        echo "Downloading Qt6 ${{ steps.qt6-version.outputs.version }}"
-        VERSION="${{ steps.qt6-version.outputs.version }}"
-        MAJOR_MINOR=$(echo "$VERSION" | cut -d. -f1-2)
+        echo "Downloading Qt6 $QT_VERSION"
+        MAJOR_MINOR=$(echo "$QT_VERSION" | cut -d. -f1-2)
 
         # Download qtbase
         mkdir -p qt6-source
@@ -804,13 +763,13 @@ jobs:
       if: matrix.platform != 'windows'
       run: |
         cd ${{ github.workspace }}
-        tar -czf qt6-static-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}.tar.gz -C qt6-install .
+        tar -czf qt6-static-$QT_VERSION-${{ matrix.os }}.tar.gz -C qt6-install .
       shell: bash
 
     - name: Create build artifact (Windows)
       if: matrix.platform == 'windows'
       run: |
-        Compress-Archive -Path 'qt6-install\\*' -DestinationPath 'qt6-static-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}.zip' -Force
+        Compress-Archive -Path 'qt6-install\\*' -DestinationPath 'qt6-static-$QT_VERSION-${{ matrix.os }}.zip' -Force
       shell: pwsh
 
 #------------------------------------- upload the Qt6 build artifacts
@@ -818,8 +777,8 @@ jobs:
     - name: Upload Qt6 static build
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: qt6-static-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}
-        path: qt6-static-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}.${{ matrix.archive_format }}
+        name: qt6-static-$QT_VERSION-${{ matrix.os }}
+        path: qt6-static-$QT_VERSION-${{ matrix.os }}.${{ matrix.archive_format }}
         retention-days: 30
 
 #===============================================================
@@ -1146,18 +1105,8 @@ jobs:
     - name: Download LLVM artifacts
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
-        name: llvm-static-${{ matrix.llvm_versioN }}-${{ matrix.os }}
+        name: llvm-static-${{ matrix.llvm_version }}-${{ matrix.os }}
         path: llvm-artifact
-
-    - name: Extract LLVM version from artifact
-      id: llvm-version
-      run: |
-        cd llvm-artifact
-        FILENAME=$(ls llvm-static-* | head -1)
-        VERSION=$(echo "$FILENAME" | sed -E 's/llvm-static-(.+)-${{ matrix.os }}.*/\1/')
-        echo "version=$VERSION" >> $GITHUB_OUTPUT
-        echo "LLVM version from artifact: $VERSION"
-      shell: bash
 
     - name: Extract LLVM artifacts (Linux/macOS)
       if: matrix.platform != 'windows'
@@ -1165,7 +1114,7 @@ jobs:
         mkdir -p llvm-install
         ls llvm-artifact
         # Extract the tar.gz archive to the install directory
-        tar -xzf llvm-artifact/llvm-static-${{ steps.llvm-version.outputs.version }}-${{ matrix.os }}.tar.gz -C llvm-install
+        tar -xzf llvm-artifact/llvm-static-${{ matrix.llvm_version }}-${{ matrix.os }}.tar.gz -C llvm-install
         ls llvm-install
       shell: bash
 
@@ -1181,7 +1130,7 @@ jobs:
       run: |
         mkdir llvm-install
         dir llvm-artifact
-        Expand-Archive -Path "llvm-artifact/llvm-static-${{ steps.llvm-version.outputs.version }}-${{ matrix.os }}.zip" -DestinationPath "llvm-install"
+        Expand-Archive -Path "llvm-artifact/llvm-static-${{ matrix.llvm_version }}-${{ matrix.os }}.zip" -DestinationPath "llvm-install"
         dir llvm-install
       shell: pwsh
 
@@ -1193,23 +1142,13 @@ jobs:
         name: qt6-static-${{ env.QT6_VERSION }}-${{ matrix.os }}
         path: qt6-artifact
 
-    - name: Extract Qt6 version from artifact
-      id: qt6-version
-      run: |
-        cd qt6-artifact
-        FILENAME=$(ls qt6-static-* | head -1)
-        VERSION=$(echo "$FILENAME" | sed -E 's/qt6-static-(.+)-${{ matrix.os }}.*/\1/')
-        echo "version=$VERSION" >> $GITHUB_OUTPUT
-        echo "Qt6 version from artifact: $VERSION"
-      shell: bash
-
     - name: Extract Qt6 artifacts (Linux/macOS)
       if: matrix.platform != 'windows'
       run: |
         mkdir -p qt6-install
         ls qt6-artifact
         # Extract the tar.gz archive to the install directory
-        tar -xzf qt6-artifact/qt6-static-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}.tar.gz -C qt6-install
+        tar -xzf qt6-artifact/qt6-static-$QT_VERSION-${{ matrix.os }}.tar.gz -C qt6-install
         ls qt6-install
       shell: bash
 
@@ -1218,7 +1157,7 @@ jobs:
       run: |
         mkdir qt6-install
         dir qt6-artifact
-        Expand-Archive -Path "qt6-artifact/qt6-static-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}.zip" -DestinationPath "qt6-install"
+        Expand-Archive -Path "qt6-artifact/qt6-static-$QT_VERSION-${{ matrix.os }}.zip" -DestinationPath "qt6-install"
         dir qt6-install
       shell: pwsh
 
@@ -1230,23 +1169,13 @@ jobs:
         name: xapian-static-${{ env.XAPIAN_VERSION }}-${{ matrix.os }}
         path: xapian-artifact
 
-    - name: Extract Xapian version from artifact
-      id: xapian-version
-      run: |
-        cd xapian-artifact
-        FILENAME=$(ls xapian-static-* | head -1)
-        VERSION=$(echo "$FILENAME" | sed -E 's/xapian-static-(.+)-${{ matrix.os }}.*/\1/')
-        echo "version=$VERSION" >> $GITHUB_OUTPUT
-        echo "Xapian version from artifact: $VERSION"
-      shell: bash
-
     - name: Extract Xapian artifacts (Linux/macOS)
       if: matrix.platform != 'windows'
       run: |
         mkdir -p xapian-install
         ls xapian-artifact
         # Extract the tar.gz archive to the install directory
-        tar -xzf xapian-artifact/xapian-static-${{ steps.xapian-version.outputs.version }}-${{ matrix.os }}.tar.gz -C xapian-install
+          tar -xzf xapian-artifact/xapian-static-$XAPIAN_VERSION-${{ matrix.os }}.tar.gz -C xapian-install
         ls xapian-install
       shell: bash
 
@@ -1255,7 +1184,7 @@ jobs:
       run: |
         mkdir xapian-install
         dir xapian-artifact
-        Expand-Archive -Path "xapian-artifact/xapian-static-${{ steps.xapian-version.outputs.version }}-${{ matrix.os }}.zip" -DestinationPath "xapian-install"
+        Expand-Archive -Path "xapian-artifact/xapian-static-$XAPIAN_VERSION-${{ matrix.os }}.zip" -DestinationPath "xapian-install"
         dir xapian-install
       shell: pwsh
 
