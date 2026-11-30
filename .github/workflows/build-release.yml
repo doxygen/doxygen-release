@@ -1348,13 +1348,22 @@ jobs:
 
 #------------------------------------- verify build results
 
-    - name: Verify Doxygen build
-      shell: bash
+    - name: Verify Doxygen build (Linux)
+      if: runner.os == 'Linux'
       run: |
         echo "Checking Doxygen binary..."
         ls -lh ${{ github.workspace }}/doxygen-install/bin/doxygen${{ matrix.extension }}
         # Try to run doxygen to verify it works
-        ${{ github.workspace }}/doxygen-install/bin/doxygen${{ matrix.extension }} --version || echo "Note: doxygen version check failed"
+        ${{ github.workspace }}/doxygen-install/bin/doxygen${{ matrix.extension }} --version || echo "Note: doxygen version check failed (may be expected on some platforms)"
+      shell: bash
+
+    - name: Verify Doxygen build (Windows)
+      if: runner.os == 'Windows'
+      run: |
+        echo "Checking Doxygen binary..."
+        ls -lh ${{ github.workspace }}\doxygen-install\bin\doxygen${{ matrix.extension }}
+        ${{ github.workspace }}\doxygen-install\bin\doxygen${{ matrix.extension }} --version || echo "Note: doxygen version check failed (may be expected on some platforms)"
+      shell: cmd
 
 #------------------------------------- create installation artifacts
 
