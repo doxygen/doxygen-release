@@ -64,12 +64,12 @@ jobs:
             msvc_arch: x64
          # DISABLED Windows ARM build:
          # MSVC hits an internal compiler error building libclang for Windows ARM64
-          - os: windows-11-arm
-            cpu: arm64
-            extension: .exe
-            archive_format: zip
-            llvm_version: 21.1.8
-            msvc_arch: arm64
+         # - os: windows-11-arm
+         #   cpu: arm64
+         #   extension: .exe
+         #   archive_format: zip
+         #   llvm_version: 21.1.8
+         #   msvc_arch: arm64
           - os: macos-15
             cpu: arm
             extension: ""
@@ -198,7 +198,6 @@ jobs:
       uses: TheMrMilchmann/setup-msvc-dev@b01428496a7be6ea8716337c299ffccc9fadc0c8 # v4.1.1
       with:
         arch: ${{ matrix.msvc_arch }}
-        toolset: ${{ matrix.msvc_arch == 'arm64' && '14.51' || '' }}
 
     - name: Configure CMake for LLVM (Windows)
       if: runner.os == 'Windows' && steps.cache-llvm-install.outputs.cache-hit != 'true'
@@ -298,11 +297,11 @@ jobs:
             msvc_arch: x64
          # DISABLED Windows ARM build:
          # MSVC hits an internal compiler error building libclang for Windows ARM64
-          - os: windows-11-arm
-            cpu: arm64
-            extension: .exe
-            archive_format: zip
-            msvc_arch: arm64
+         # - os: windows-11-arm
+         #   cpu: arm64
+         #   extension: .exe
+         #   archive_format: zip
+         #   msvc_arch: arm64
           - os: macos-15
             cpu: arm
             extension: ""
@@ -346,7 +345,6 @@ jobs:
         uses: TheMrMilchmann/setup-msvc-dev@b01428496a7be6ea8716337c299ffccc9fadc0c8 # v4.1.1
         with:
           arch: ${{ matrix.msvc_arch }}
-          toolset: ${{ matrix.msvc_arch == 'arm64' && '14.51' || '' }}
 
       - name: Build zlib (Windows)
         if: runner.os == 'Windows'
@@ -535,13 +533,13 @@ jobs:
             qt_platform_args: -platform win32-msvc
        # DISABLED Windows ARM build:
        # MSVC hits an internal compiler error building libclang for Windows ARM64
-          - os: windows-11-arm
-            cpu: arm64
-            extension: .exe
-            archive_format: zip
-            msvc_arch: arm64
-            # Let Qt detect the native ARM64 mkspec; explicitly passing it enables cross-compilation.
-            qt_platform_args: ""
+       #   - os: windows-11-arm
+       #     cpu: arm64
+       #     extension: .exe
+       #     archive_format: zip
+       #     msvc_arch: arm64
+       #     # Let Qt detect the native ARM64 mkspec; explicitly passing it enables cross-compilation.
+       #     qt_platform_args: ""
           - os: macos-15
             cpu: arm
             extension: ""
@@ -606,7 +604,6 @@ jobs:
       uses: TheMrMilchmann/setup-msvc-dev@b01428496a7be6ea8716337c299ffccc9fadc0c8 # v4.1.1
       with:
         arch: ${{ matrix.msvc_arch }}
-        toolset: ${{ matrix.msvc_arch == 'arm64' && '14.51' || '' }}
 
 #------------------------------------- setup macOS environment for Qt6
 
@@ -840,14 +837,14 @@ jobs:
             package_arch: x64
          # DISABLED Windows ARM build:
          # MSVC hits an internal compiler error building libclang for Windows ARM64
-          - os: windows-11-arm
-            cpu: arm64
-            extension: .exe
-            archive_format: zip
-            llvm_version: 21.1.8
-            msvc_arch: arm64
-            package_arch: arm64
-            setup_suffix: -arm64
+         # - os: windows-11-arm
+         #   cpu: arm64
+         #   extension: .exe
+         #   archive_format: zip
+         #   llvm_version: 21.1.8
+         #   msvc_arch: arm64
+         #   package_arch: arm64
+         #   setup_suffix: -arm64
           - os: macos-15
             cpu: arm
             extension: ""
@@ -1009,7 +1006,6 @@ jobs:
       uses: TheMrMilchmann/setup-msvc-dev@b01428496a7be6ea8716337c299ffccc9fadc0c8 # v4.1.1
       with:
         arch: ${{ matrix.msvc_arch }}
-        toolset: ${{ matrix.msvc_arch == 'arm64' && '14.51' || '' }}
 
 #------------------------------------- install HtmlHelp compiler for Windows
 
