@@ -20,18 +20,11 @@ env:
   XAPIAN_VERSION: 1.4.32
   QT6_VERSION: 6.10.3
   ZLIB_VERSION: 1.4
-  # SignPath (https://signpath.io) is used to code sign the Windows executables.
-  # These values identify the SignPath organization/project/artifact-configuration
-  # and can be overridden via repository variables, no workflow changes needed.
-  SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-  SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG || 'doxygen' }}
-  SIGNPATH_ARTIFACT_CONFIGURATION_BINARIES_SLUG: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_BINARIES_SLUG || 'windows-x64' }}
-  SIGNPATH_ARTIFACT_CONFIGURATION_INSTALLER_SLUG: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_INSTALLER_SLUG || 'windows-installer' }}
-  # 'test-signing' uses the self-signed test certificate provided by SignPath.
-  # Once SignPath has reviewed the setup and imported the production certificate,
-  # switch to production signing by setting the repository variable
-  # SIGNPATH_SIGNING_POLICY_SLUG to 'release-signing' (no workflow edit required).
-  SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'test-signing' }}
+  #SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+  #SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG || 'doxygen' }}
+  #SIGNPATH_ARTIFACT_CONFIGURATION_BINARIES_SLUG: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_BINARIES_SLUG || 'windows-x64' }}
+  #SIGNPATH_ARTIFACT_CONFIGURATION_INSTALLER_SLUG: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_INSTALLER_SLUG || 'windows-installer' }}
+  #SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'test-signing' }}
 
 jobs:
 
@@ -1390,96 +1383,96 @@ jobs:
 # certificate, switch to it by setting the repository variable
 # SIGNPATH_SIGNING_POLICY_SLUG to 'release-signing', no workflow change required.
 
-    - name: Upload unsigned executables (Windows)
-      if: runner.os == 'Windows'
-      id: upload-unsigned-executables
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      with:
-        name: doxygen-${{ steps.doxygen-version.outputs.version }}-windows-unsigned-executables-${{ matrix.cpu }}
-        path: |
-          doxygen-install/bin/doxygen.exe
-          doxygen-install/bin/doxyindexer.exe
-          doxygen-install/bin/doxysearch.cgi.exe
-          doxygen-install/bin/doxywizard.exe
-        retention-days: 1
-
-    - name: Submit executables for signing (Windows)
-      if: runner.os == 'Windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
-      id: sign-executables
-      uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # 3.2
-      with:
-        api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-        organization-id: ${{ env.SIGNPATH_ORGANIZATION_ID }}
-        project-slug: ${{ env.SIGNPATH_PROJECT_SLUG }}
-        artifact-configuration-slug: ${{ env.SIGNPATH_ARTIFACT_CONFIGURATION_BINARIES_SLUG }}
-        signing-policy-slug: ${{ env.SIGNPATH_SIGNING_POLICY_SLUG }}
-        github-artifact-id: ${{ steps.upload-unsigned-executables.outputs.artifact-id }}
-        wait-for-completion: true
-        output-artifact-directory: signed/executables
-
-    - name: Replace executables with signed ones (Windows)
-      if: runner.os == 'Windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
-      run: |
-        Copy-Item -Path 'signed\executables\*' -Destination 'doxygen-install\bin' -Force
-      shell: pwsh
-
-    - name: Create installer (Windows)
-      if: runner.os == 'Windows'
-      run: |
-        Write-Host "Using version: '${{ steps.doxygen-version.outputs.version }}'"
-        (Get-Content .\windows\doxygen.iss -Raw) -replace '\$VERSION','${{ steps.doxygen-version.outputs.version }}' | Set-Content -Encoding ASCII .\doxygen-versioned.iss
-        # invoke the inno setup compiler
-        $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
-        if (-not $iscc) {
-          Write-Error "ISCC.exe not found. Checked: $($possible -join '; ') and PATH."
-          exit 1
-        }
-        $isccArgs = @()
-        if ('${{ matrix.cpu }}' -eq 'arm64') { $isccArgs += '/DARM64' }
-        & iscc @isccArgs 'doxygen-versioned.iss'
-        if ($LASTEXITCODE -ne 0) { Write-Error "ISCC failed with exit code $LASTEXITCODE"; exit $LASTEXITCODE }
-        $doxygen_chm_files = @(
-          'R:\doxygen-install\share\doc\packages\doxygen\doxygen_manual.chm'
-        )
-        Compress-Archive -Path $doxygen_chm_files -DestinationPath 'R:\installer\doxygen_manual-${{ steps.doxygen-version.outputs.version }}.chm.zip' -Force
-        $doxygen_zip_files = @(
-          'R:\doxygen-install\bin\doxysearch.cgi.exe',
-          'R:\doxygen-install\bin\doxyindexer.exe',
-          'R:\doxygen-install\bin\doxywizard.exe'
-          'R:\doxygen-install\bin\doxygen.exe'
-          'R:\doxygen-install\bin\libclang.dll'
-        )
-        Compress-Archive -Path $doxygen_zip_files -DestinationPath 'R:\installer\doxygen-${{ steps.doxygen-version.outputs.version }}.windows.${{ matrix.package_arch }}.bin.zip' -Force
-      shell: pwsh
-
-    - name: Upload unsigned installer (Windows)
-      if: runner.os == 'Windows'
-      id: upload-unsigned-installer
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      with:
-        name: doxygen-${{ steps.doxygen-version.outputs.version }}-windows-unsigned-installer-${{ matrix.cpu }}
-        path: installer/doxygen-${{ steps.doxygen-version.outputs.version }}${{ matrix.setup_suffix }}-setup.exe
-        retention-days: 1
-
-    - name: Submit installer for signing (Windows)
-      if: runner.os == 'Windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
-      id: sign-installer
-      uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # 3.2
-      with:
-        api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-        organization-id: ${{ env.SIGNPATH_ORGANIZATION_ID }}
-        project-slug: ${{ env.SIGNPATH_PROJECT_SLUG }}
-        artifact-configuration-slug: ${{ env.SIGNPATH_ARTIFACT_CONFIGURATION_INSTALLER_SLUG }}
-        signing-policy-slug: ${{ env.SIGNPATH_SIGNING_POLICY_SLUG }}
-        github-artifact-id: ${{ steps.upload-unsigned-installer.outputs.artifact-id }}
-        wait-for-completion: true
-        output-artifact-directory: signed/installer
-
-    - name: Replace installer with signed one (Windows)
-      if: runner.os == 'Windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
-      run: |
-        Copy-Item -Path 'signed\installer\doxygen-${{ steps.doxygen-version.outputs.version }}${{ matrix.setup_suffix }}-setup.exe' -Destination 'installer\doxygen-${{ steps.doxygen-version.outputs.version }}${{ matrix.setup_suffix }}-setup.exe' -Force
-      shell: pwsh
+#    - name: Upload unsigned executables (Windows)
+#      if: runner.os == 'Windows'
+#      id: upload-unsigned-executables
+#      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+#      with:
+#        name: doxygen-${{ steps.doxygen-version.outputs.version }}-windows-unsigned-executables-${{ matrix.cpu }}
+#        path: |
+#          doxygen-install/bin/doxygen.exe
+#          doxygen-install/bin/doxyindexer.exe
+#          doxygen-install/bin/doxysearch.cgi.exe
+#          doxygen-install/bin/doxywizard.exe
+#        retention-days: 1
+#
+#    - name: Submit executables for signing (Windows)
+#      if: runner.os == 'Windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
+#      id: sign-executables
+#      uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # 3.2
+#      with:
+#        api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+#        organization-id: ${{ env.SIGNPATH_ORGANIZATION_ID }}
+#        project-slug: ${{ env.SIGNPATH_PROJECT_SLUG }}
+#        artifact-configuration-slug: ${{ env.SIGNPATH_ARTIFACT_CONFIGURATION_BINARIES_SLUG }}
+#        signing-policy-slug: ${{ env.SIGNPATH_SIGNING_POLICY_SLUG }}
+#        github-artifact-id: ${{ steps.upload-unsigned-executables.outputs.artifact-id }}
+#        wait-for-completion: true
+#        output-artifact-directory: signed/executables
+#
+#    - name: Replace executables with signed ones (Windows)
+#      if: runner.os == 'Windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
+#      run: |
+#        Copy-Item -Path 'signed\executables\*' -Destination 'doxygen-install\bin' -Force
+#      shell: pwsh
+#
+#    - name: Create installer (Windows)
+#      if: runner.os == 'Windows'
+#      run: |
+#        Write-Host "Using version: '${{ steps.doxygen-version.outputs.version }}'"
+#        (Get-Content .\windows\doxygen.iss -Raw) -replace '\$VERSION','${{ steps.doxygen-version.outputs.version }}' | Set-Content -Encoding ASCII .\doxygen-versioned.iss
+#        # invoke the inno setup compiler
+#        $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+#        if (-not $iscc) {
+#          Write-Error "ISCC.exe not found. Checked: $($possible -join '; ') and PATH."
+#          exit 1
+#        }
+#        $isccArgs = @()
+#        if ('${{ matrix.cpu }}' -eq 'arm64') { $isccArgs += '/DARM64' }
+#        & iscc @isccArgs 'doxygen-versioned.iss'
+#        if ($LASTEXITCODE -ne 0) { Write-Error "ISCC failed with exit code $LASTEXITCODE"; exit $LASTEXITCODE }
+#        $doxygen_chm_files = @(
+#          'R:\doxygen-install\share\doc\packages\doxygen\doxygen_manual.chm'
+#        )
+#        Compress-Archive -Path $doxygen_chm_files -DestinationPath 'R:\installer\doxygen_manual-${{ steps.doxygen-version.outputs.version }}.chm.zip' -Force
+#        $doxygen_zip_files = @(
+#          'R:\doxygen-install\bin\doxysearch.cgi.exe',
+#          'R:\doxygen-install\bin\doxyindexer.exe',
+#          'R:\doxygen-install\bin\doxywizard.exe'
+#          'R:\doxygen-install\bin\doxygen.exe'
+#          'R:\doxygen-install\bin\libclang.dll'
+#        )
+#        Compress-Archive -Path $doxygen_zip_files -DestinationPath 'R:\installer\doxygen-${{ steps.doxygen-version.outputs.version }}.windows.${{ matrix.package_arch }}.bin.zip' -Force
+#      shell: pwsh
+#
+#    - name: Upload unsigned installer (Windows)
+#      if: runner.os == 'Windows'
+#      id: upload-unsigned-installer
+#      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+#      with:
+#        name: doxygen-${{ steps.doxygen-version.outputs.version }}-windows-unsigned-installer-${{ matrix.cpu }}
+#        path: installer/doxygen-${{ steps.doxygen-version.outputs.version }}${{ matrix.setup_suffix }}-setup.exe
+#        retention-days: 1
+#
+#    - name: Submit installer for signing (Windows)
+#      if: runner.os == 'Windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
+#      id: sign-installer
+#      uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # 3.2
+#      with:
+#        api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+#        organization-id: ${{ env.SIGNPATH_ORGANIZATION_ID }}
+#        project-slug: ${{ env.SIGNPATH_PROJECT_SLUG }}
+#        artifact-configuration-slug: ${{ env.SIGNPATH_ARTIFACT_CONFIGURATION_INSTALLER_SLUG }}
+#        signing-policy-slug: ${{ env.SIGNPATH_SIGNING_POLICY_SLUG }}
+#        github-artifact-id: ${{ steps.upload-unsigned-installer.outputs.artifact-id }}
+#        wait-for-completion: true
+#        output-artifact-directory: signed/installer
+#
+#    - name: Replace installer with signed one (Windows)
+#      if: runner.os == 'Windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
+#      run: |
+#        Copy-Item -Path 'signed\installer\doxygen-${{ steps.doxygen-version.outputs.version }}${{ matrix.setup_suffix }}-setup.exe' -Destination 'installer\doxygen-${{ steps.doxygen-version.outputs.version }}${{ matrix.setup_suffix }}-setup.exe' -Force
+#      shell: pwsh
 
     - name: Create installer (macOS)
       if: runner.os == 'macOS'
