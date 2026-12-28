@@ -285,15 +285,18 @@ jobs:
             cpu: intel
             extension: ""
             archive_format: tar.gz
+            platform: linux
           - os: ubuntu-22.04-arm
             cpu: arm64
             extension: ""
             archive_format: tar.gz
+            platform: linux
           - os: windows-2025
             cpu: intel
             extension: .exe
             archive_format: zip
             msvc_arch: x64
+            platform: windows
          # DISABLED Windows ARM build:
          # MSVC hits an internal compiler error building libclang for Windows ARM64
          # - os: windows-11-arm
@@ -301,14 +304,17 @@ jobs:
          #   extension: .exe
          #   archive_format: zip
          #   msvc_arch: arm64
+         #   platform: windows
           - os: avrea-macos-15
             cpu: arm
             extension: ""
             archive_format: tar.gz
+            platform: macos
           - os: macos-15-intel
             cpu: intel
             extension: ""
             archive_format: tar.gz
+            platform: macos
 
     steps:
       - name: Checkout repository
@@ -519,17 +525,20 @@ jobs:
             extension: ""
             archive_format: tar.gz
             qt_platform: linux-g++-64
+            platform: linux
           - os: ubuntu-22.04-arm
             cpu: arm64
             extension: ""
             archive_format: tar.gz
             qt_platform: linux-g++
+            platform: linux
           - os: windows-2025
             cpu: intel
             extension: .exe
             archive_format: zip
             msvc_arch: x64
             qt_platform_args: -platform win32-msvc
+            platform: windows
        # DISABLED Windows ARM build:
        # MSVC hits an internal compiler error building libclang for Windows ARM64
        #   - os: windows-11-arm
@@ -539,14 +548,17 @@ jobs:
        #     msvc_arch: arm64
        #     # Let Qt detect the native ARM64 mkspec; explicitly passing it enables cross-compilation.
        #     qt_platform_args: ""
+       #     platform: windows
           - os: avrea-macos-15
             cpu: arm
             extension: ""
             archive_format: tar.gz
+            platform: macos
           - os: macos-15-intel
             cpu: intel
             extension: ""
             archive_format: tar.gz
+            platform: macos
     steps:
     - name: Checkout repository
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -821,12 +833,14 @@ jobs:
             extension: ""
             archive_format: tar.gz
             llvm_version: 15.0.7
+            platform: linux
           - os: ubuntu-22.04-arm
             cpu: arm64
             extension: ""
             archive_format: tar.gz
             llvm_version: 15.0.7
             package_suffix: .arm64
+            platform: linux
           - os: windows-2025
             cpu: intel
             extension: .exe
@@ -834,6 +848,7 @@ jobs:
             llvm_version: 21.1.8
             msvc_arch: x64
             package_arch: x64
+            platform: windows
          # DISABLED Windows ARM build:
          # MSVC hits an internal compiler error building libclang for Windows ARM64
          # - os: windows-11-arm
@@ -844,16 +859,19 @@ jobs:
          #   msvc_arch: arm64
          #   package_arch: arm64
          #   setup_suffix: -arm64
+         #   platform: windows
           - os: avrea-macos-15
             cpu: arm
             extension: ""
             archive_format: tar.gz
             llvm_version: 21.1.8
+            platform: macos
           - os: macos-15-intel
             cpu: intel
             extension: ""
             archive_format: tar.gz
             llvm_version: 21.1.8
+            platform: macos
 
     steps:
     - name: Checkout repository
