@@ -86,7 +86,7 @@ jobs:
 #------------------------------------- setup Linux environment for LLVM
 
     - name: Install dependencies (Linux)
-      if: runner.platform == 'linux'
+      if: matrix.platform == 'linux'
       run: |
         sudo apt-get update
         sudo apt-get install -y \
@@ -106,7 +106,7 @@ jobs:
 #------------------------------------- setup Windows environment for LLVM
 #
     - name: Install dependencies (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       run: |
         choco install ninja
       shell: bash
@@ -114,7 +114,7 @@ jobs:
 #------------------------------------- setup macOS environment for LLVM
 
     - name: Install dependencies (macOS)
-      if: runner.platform == 'macos'
+      if: matrix.platform == 'macos'
       run: |
         brew install cmake ninja
       shell: bash
@@ -157,7 +157,7 @@ jobs:
 #------------------------------------- configure LLVM
 
     - name: Configure CMake for LLVM (Linux/macOS)
-      if: runner.platform != 'windows' && steps.cache-llvm-install.outputs.cache-hit != 'true'
+      if: matrix.platform != 'windows' && steps.cache-llvm-install.outputs.cache-hit != 'true'
       run: |
         # Verify LLVM source directory exists
         if [ ! -d "llvm-project/llvm" ]; then
@@ -193,13 +193,13 @@ jobs:
       shell: bash
 
     - name: Set up MSVC dev command prompt (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       uses: TheMrMilchmann/setup-msvc-dev@b01428496a7be6ea8716337c299ffccc9fadc0c8 # v4.1.1
       with:
         arch: ${{ matrix.msvc_arch }}
 
     - name: Configure CMake for LLVM (Windows)
-      if: runner.platform == 'windows' && steps.cache-llvm-install.outputs.cache-hit != 'true'
+      if: matrix.platform == 'windows' && steps.cache-llvm-install.outputs.cache-hit != 'true'
       run: |
         mkdir llvm-project
         mkdir llvm-project\build
@@ -237,7 +237,7 @@ jobs:
     - name: Verify static build
       run: |
         echo "Checking libclang static library..."
-        if [ "${{ runner.platform }}" == "windows" ]; then
+        if [ "${{ matrix.platform }}" == "windows" ]; then
           win_search_dir="${{ github.workspace }}/llvm-install"
           win_search_dir="${search_dir//\\//}"
           find $win_search_dir -name "libclang*.lib" -o -name "clang*.lib" | head -10
@@ -249,14 +249,14 @@ jobs:
 #------------------------------------- create LLVM artifacts to upload
 
     - name: Create build artifact (Linux/macOS)
-      if: runner.platform != 'windows'
+      if: matrix.platform != 'windows'
       run: |
         cd ${{ github.workspace }}
         tar -czf llvm-static-${{ steps.llvm-version.outputs.version }}-${{ matrix.os }}.tar.gz -C llvm-install .
       shell: bash
 
     - name: Create build artifact (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       run: |
         Compress-Archive -Path 'llvm-install\\*' -DestinationPath 'llvm-static-${{ steps.llvm-version.outputs.version }}-${{ matrix.os }}.zip' -Force
       shell: pwsh
@@ -323,7 +323,7 @@ jobs:
 #------------------------------------- setup Linux environment for Xapian
 
       - name: Install dependencies (Linux)
-        if: runner.platform == 'linux'
+        if: matrix.platform == 'linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -340,19 +340,19 @@ jobs:
 #------------------------------------- setup Windows environment for Xapian
 
       - name: Install dependencies (Windows)
-        if: runner.platform == 'windows'
+        if: matrix.platform == 'windows'
         run: |
           choco install wget -y
         shell: bash
 
       - name: Set up MSVC dev command prompt (Windows)
-        if: runner.platform == 'windows'
+        if: matrix.platform == 'windows'
         uses: TheMrMilchmann/setup-msvc-dev@b01428496a7be6ea8716337c299ffccc9fadc0c8 # v4.1.1
         with:
           arch: ${{ matrix.msvc_arch }}
 
       - name: Build zlib (Windows)
-        if: runner.platform == 'windows'
+        if: matrix.platform == 'windows'
         shell: cmd
         run: |
           tar -zxf third-party/zlib-${{ env.ZLIB_VERSION }}.tar.gz
@@ -361,7 +361,7 @@ jobs:
           nmake -f win32\Makefile.msc LOC="-MT" zlib.lib
 
       - name: Install MSYS2 (Windows)
-        if: runner.platform == 'windows'
+        if: matrix.platform == 'windows'
         uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
         with:
           update: true
@@ -377,7 +377,7 @@ jobs:
 #------------------------------------- setup macOS environment for Xapian
 
       - name: Install dependencies (macOS)
-        if: runner.platform == 'macos'
+        if: matrix.platform == 'macos'
         run: |
           brew install autoconf automake libtool libmagic
         shell: bash
@@ -409,7 +409,7 @@ jobs:
 #------------------------------------- configure Xapian build for Linux/macOS
 
       - name: Configure Xapian (Linux/macOS)
-        if: runner.platform != 'windows'
+        if: matrix.platform != 'windows'
         run: |
           VERSION="${{ steps.xapian-version.outputs.version }}"
           cd xapian/xapian-core-$VERSION
@@ -423,7 +423,7 @@ jobs:
 #------------------------------------- configure Xapian build for Windows
 
       - name: Write configure script (Windows)
-        if: runner.platform == 'windows'
+        if: matrix.platform == 'windows'
         run: |
           VERSION="${{ steps.xapian-version.outputs.version }}"
           cd xapian/xapian-core-$VERSION
@@ -450,7 +450,7 @@ jobs:
         shell: bash
 
       - name: Configure and Build Xapian (Windows)
-        if: runner.platform == 'windows'
+        if: matrix.platform == 'windows'
         shell: cmd
         run: |
           @echo on
@@ -463,7 +463,7 @@ jobs:
           bash -c "./run_me.sh"
 
       - name: Build Xapian (Linux/macOS)
-        if: runner.platform != 'windows'
+        if: matrix.platform != 'windows'
         run: |
           VERSION="${{ steps.xapian-version.outputs.version }}"
           cd xapian/xapian-core-$VERSION
@@ -477,7 +477,7 @@ jobs:
         run: |
           echo "Checking Xapian static library..."
           cd xapian
-          if [ "${{ runner.platform }}" == "windows" ]; then
+          if [ "${{ matrix.platform }}" == "windows" ]; then
             find "$(cygpath "${{ github.workspace }}")/xapian-install" -name "*.lib" | head -10
           else
             find ${{ github.workspace }}/xapian-install -name "*.a" | head -10
@@ -488,14 +488,14 @@ jobs:
 #------------------------------------- create Xapian build artifacts to upload
 
       - name: Create build artifact (Linux/macOS)
-        if: runner.platform != 'windows'
+        if: matrix.platform != 'windows'
         run: |
           cd ${{ github.workspace }}
           tar -czf xapian-static-${{ steps.xapian-version.outputs.version }}-${{ matrix.os }}.tar.gz -C xapian-install .
         shell: bash
 
       - name: Create build artifact (Windows)
-        if: runner.platform == 'windows'
+        if: matrix.platform == 'windows'
         run: |
           Compress-Archive -Path 'xapian-install\\*' -DestinationPath 'xapian-static-${{ steps.xapian-version.outputs.version }}-${{ matrix.os }}.zip' -Force
         shell: pwsh
@@ -566,7 +566,7 @@ jobs:
 #------------------------------------- setup Linux environment for Qt6
 
     - name: Install dependencies (Linux)
-      if: runner.platform == 'linux'
+      if: matrix.platform == 'linux'
       run: |
         sudo apt-get update
         sudo apt-get install -y \
@@ -605,13 +605,13 @@ jobs:
 #------------------------------------- setup Windows environment for Qt6
 
     - name: Install dependencies (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       run: |
         choco install ninja
       shell: bash
 
     - name: Set up MSVC dev command prompt (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       uses: TheMrMilchmann/setup-msvc-dev@b01428496a7be6ea8716337c299ffccc9fadc0c8 # v4.1.1
       with:
         arch: ${{ matrix.msvc_arch }}
@@ -619,7 +619,7 @@ jobs:
 #------------------------------------- setup macOS environment for Qt6
 
     - name: Install dependencies (macOS)
-      if: runner.platform == 'macos'
+      if: matrix.platform == 'macos'
       run: |
         brew install cmake ninja
         which ninja
@@ -691,7 +691,7 @@ jobs:
 #------------------------------------- configure Qt6 for building
 
     - name: Configure CMake for Qt6 Base (Windows)
-      if: runner.platform == 'windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
+      if: matrix.platform == 'windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         rem Ensure CMake detects the native host even when tools run under x64 emulation.
         if "${{ matrix.cpu }}" == "arm64" set "PROCESSOR_ARCHITEW6432=ARM64"
@@ -702,7 +702,7 @@ jobs:
       shell: cmd
 
     - name: Configure CMake for Qt6 Base (Linux)
-      if: runner.platform == 'linux' && steps.cache-qt6-install.outputs.cache-hit != 'true'
+      if: matrix.platform == 'linux' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         cd qt6-source/qtbase
         ./configure -static -static-runtime -release -prefix ${{ github.workspace }}/qt6-install -platform ${{ matrix.qt_platform }} -qt-zlib -qt-pcre -qt-libpng -qt-libjpeg -qt-freetype -opengl desktop -sql-sqlite -no-openssl -opensource -confirm-license -make libs -nomake tools -nomake tests
@@ -711,7 +711,7 @@ jobs:
       shell: bash
 
     - name: Configure CMake for Qt6 Base (macOS)
-      if: runner.platform == 'macos' && steps.cache-qt6-install.outputs.cache-hit != 'true'
+      if: matrix.platform == 'macos' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         cd qt6-source/qtbase
         ./configure -static -static-runtime -release -prefix ${{ github.workspace }}/qt6-install -platform macx-clang -qt-zlib -qt-pcre -qt-libpng -qt-libjpeg -qt-freetype -opengl desktop -sql-sqlite -no-openssl -opensource -confirm-license -make libs -nomake tools -nomake tests
@@ -720,7 +720,7 @@ jobs:
       shell: bash
 
     - name: Configure CMake for Qt6 tools (Windows)
-      if: runner.platform == 'windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
+      if: matrix.platform == 'windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         cd qt6-source\qttools
         call ${{ github.workspace }}\qt6-install\bin\qt-configure-module.bat .
@@ -729,7 +729,7 @@ jobs:
       shell: cmd
 
     - name: Configure CMake for Qt6 tools (Linux/macOS)
-      if: runner.platform != 'windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
+      if: matrix.platform != 'windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         cd qt6-source/qttools
         ${{ github.workspace }}/qt6-install/bin/qt-configure-module .
@@ -738,7 +738,7 @@ jobs:
       shell: bash
 
     - name: Configure CMake for Qt6 SVG (Windows)
-      if: runner.platform == 'windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
+      if: matrix.platform == 'windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         cd qt6-source\qtsvg
         call ${{ github.workspace }}\qt6-install\bin\qt-configure-module.bat .
@@ -747,7 +747,7 @@ jobs:
       shell: cmd
 
     - name: Configure CMake for Qt6 SVG (Linux/macOS)
-      if: runner.platform != 'windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
+      if: matrix.platform != 'windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         cd qt6-source/qtsvg
         ${{ github.workspace }}/qt6-install/bin/qt-configure-module .
@@ -756,7 +756,7 @@ jobs:
       shell: bash
 
     - name: Configure CMake for Qt6 translations (Windows)
-      if: runner.platform == 'windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
+      if: matrix.platform == 'windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         cd qt6-source\qttranslations
         call ${{ github.workspace }}\qt6-install\bin\qt-configure-module.bat .
@@ -765,7 +765,7 @@ jobs:
       shell: cmd
 
     - name: Configure CMake for Qt6 translations (Linux/macOS)
-      if: runner.platform != 'windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
+      if: matrix.platform != 'windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         cd qt6-source/qttranslations
         ${{ github.workspace }}/qt6-install/bin/qt-configure-module .
@@ -779,7 +779,7 @@ jobs:
     - name: Verify static build
       run: |
         echo "Checking Qt6 static libraries..."
-        if [ "${{ runner.platform }}" == "windows" ]; then
+        if [ "${{ matrix.platform }}" == "windows" ]; then
           win_search_dir="${{ github.workspace }}/qt6-install"
           win_search_dir="${win_search_dir//\\//}"
           find $win_search_dir -name "Qt6*.lib" | head -10
@@ -791,14 +791,14 @@ jobs:
 #------------------------------------- create Qt6 build artifacts to upload
 
     - name: Create build artifact (Linux/macOS)
-      if: runner.platform != 'windows'
+      if: matrix.platform != 'windows'
       run: |
         cd ${{ github.workspace }}
         tar -czf qt6-static-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}.tar.gz -C qt6-install .
       shell: bash
 
     - name: Create build artifact (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       run: |
         Compress-Archive -Path 'qt6-install\\*' -DestinationPath 'qt6-static-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}.zip' -Force
       shell: pwsh
@@ -880,7 +880,7 @@ jobs:
 #------------------------------------- setup Linux environment
 
     - name: Install dependencies (Linux)
-      if: runner.platform == 'linux'
+      if: matrix.platform == 'linux'
       run: |
         sudo apt-get update
         sudo apt-get install -y \
@@ -937,13 +937,13 @@ jobs:
 #------------------------------------- setup Windows environment
 
     - name: Install dependencies (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       run: |
         choco install ninja winflexbison3 ghostscript graphviz.portable innosetup
       shell: bash
 
     - name: Install MikTeX (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       uses: nick-invision/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
       with:
         timeout_minutes: 15
@@ -954,7 +954,7 @@ jobs:
           if ($?) { echo "C:\Program Files\MiKTeX\miktex\bin\x64" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 }
 
     - name: Configure MikTeX (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       run: |
         miktex --admin --verbose packages update-package-database
         miktex --admin --verbose packages update
@@ -965,7 +965,7 @@ jobs:
         updmap --admin
 
     - name: Setting Ghostscript paths (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       run: |
         export GSpath=`find /c/Prog*/gs -name gswin\*c.exe | sed -e "s/gswin.*c.exe//"`
         export PATH="$GSpath:$PATH"
@@ -974,13 +974,13 @@ jobs:
       shell: bash
 
     - name: Refresh Env (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       run: |
         Import-Module $env:ChocolateyInstall\helpers\chocolateyProfile.psm1
         refreshenv
 
     - name: Check tool versions (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       run: |
         echo "=== perl ===";
         perl --version;
@@ -1007,7 +1007,7 @@ jobs:
 #------------------------------------- setup macOS environment
 
     - name: Install dependencies (macOS)
-      if: runner.platform == 'macos'
+      if: matrix.platform == 'macos'
       run: |
         brew install cmake ninja flex bison ossp-uuid
         # make sure flex and bison from brew are found and not the one from the system.
@@ -1019,7 +1019,7 @@ jobs:
 #------------------------------------- install Visual Studio compiler
 
     - name: Set up MSVC dev command prompt (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       uses: TheMrMilchmann/setup-msvc-dev@b01428496a7be6ea8716337c299ffccc9fadc0c8 # v4.1.1
       with:
         arch: ${{ matrix.msvc_arch }}
@@ -1027,14 +1027,14 @@ jobs:
 #------------------------------------- install HtmlHelp compiler for Windows
 
     - name: Download htmlhelp (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       run: |
         # curl -L -o third-party/htmlhelp.exe http://web.archive.org/web/20160201063255/http://download.microsoft.com/download/0/A/9/0A939EF6-E31C-430F-A3DF-DFAE7960D564/htmlhelp.exe
         ./third-party/htmlhelp.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
       shell: pwsh
 
     - name: Verify hhc.exe is installed (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       shell: pwsh
       run: |
           $possiblePaths = @(
@@ -1066,7 +1066,7 @@ jobs:
 #------------------------------------- get and install static libz for Windows
 
     - name: Build zlib (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       shell: cmd
       run: |
         tar -zxf third-party/zlib-${{ env.ZLIB_VERSION }}.tar.gz
@@ -1150,7 +1150,7 @@ jobs:
       shell: bash
 
     - name: Extract LLVM artifacts (Linux/macOS)
-      if: runner.platform != 'windows'
+      if: matrix.platform != 'windows'
       run: |
         mkdir -p llvm-install
         ls llvm-artifact
@@ -1160,7 +1160,7 @@ jobs:
       shell: bash
 
     - name: Extract LLVM artifacts (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       run: |
         mkdir llvm-install
         dir llvm-artifact
@@ -1187,7 +1187,7 @@ jobs:
       shell: bash
 
     - name: Extract Qt6 artifacts (Linux/macOS)
-      if: runner.platform != 'windows'
+      if: matrix.platform != 'windows'
       run: |
         mkdir -p qt6-install
         ls qt6-artifact
@@ -1197,7 +1197,7 @@ jobs:
       shell: bash
 
     - name: Extract Qt6 artifacts (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       run: |
         mkdir qt6-install
         dir qt6-artifact
@@ -1224,7 +1224,7 @@ jobs:
       shell: bash
 
     - name: Extract Xapian artifacts (Linux/macOS)
-      if: runner.platform != 'windows'
+      if: matrix.platform != 'windows'
       run: |
         mkdir -p xapian-install
         ls xapian-artifact
@@ -1234,7 +1234,7 @@ jobs:
       shell: bash
 
     - name: Extract Xapian artifacts (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       run: |
         mkdir xapian-install
         dir xapian-artifact
@@ -1245,7 +1245,7 @@ jobs:
 #------------------------------------- configure build
 
     - name: Configure CMake for Doxygen (Linux)
-      if: runner.platform == 'linux'
+      if: matrix.platform == 'linux'
       run: |
         mkdir -p doxygen/build
         cd doxygen/build
@@ -1275,7 +1275,7 @@ jobs:
 
 
     - name: Configure CMake for Doxygen (macOS)
-      if: runner.platform == 'macos'
+      if: matrix.platform == 'macos'
       run: |
         mkdir -p doxygen/build
         cd doxygen/build
@@ -1303,7 +1303,7 @@ jobs:
       shell: bash
 
     - name: Configure CMake for Doxygen (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       run: |
         mkdir doxygen\build
         cd doxygen\build
@@ -1326,7 +1326,7 @@ jobs:
 #------------------------------------- build targets
 
     - name: Build Doxygen (Linux)
-      if: runner.platform == 'linux'
+      if: matrix.platform == 'linux'
       run: |
         cd doxygen/build
         make -j$(nproc)
@@ -1335,21 +1335,21 @@ jobs:
       shell: bash
 
     - name: Build Doxygen (macOS)
-      if: runner.platform == 'macos'
+      if: matrix.platform == 'macos'
       run: |
         cd doxygen/build
         cmake --build . --parallel 2
       shell: bash
 
     - name: Build Doxygen (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       run: |
         cd doxygen\build
         cmake --build . --parallel
       shell: cmd
 
     - name: Build Doxygen docs (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       run: |
         cd doxygen\build
         cmake --build . --parallel 1 --target docs
@@ -1357,7 +1357,7 @@ jobs:
       shell: cmd
 
     - name: Install Doxygen (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       run: |
         cd doxygen\build
         cmake --install .
@@ -1366,7 +1366,7 @@ jobs:
 #------------------------------------- verify build results
 
     - name: Verify Doxygen build (Linux)
-      if: runner.platform == 'linux'
+      if: matrix.platform == 'linux'
       run: |
         echo "Checking Doxygen binary..."
         ls -lh ${{ github.workspace }}/doxygen-install/bin/doxygen${{ matrix.extension }}
@@ -1375,7 +1375,7 @@ jobs:
       shell: bash
 
     - name: Verify Doxygen build (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       run: |
         echo "Checking Doxygen binary..."
         ls -lh ${{ github.workspace }}\doxygen-install\bin\doxygen${{ matrix.extension }}
@@ -1385,7 +1385,7 @@ jobs:
 #------------------------------------- create installation artifacts
 
     - name: Prepare executables (Windows)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       run: |
         subst R: ${{ github.workspace }}
         mkdir installer
@@ -1408,7 +1408,7 @@ jobs:
 # SIGNPATH_SIGNING_POLICY_SLUG to 'release-signing', no workflow change required.
 
 #    - name: Upload unsigned executables (Windows)
-#      if: runner.platform == 'windows'
+#      if: matrix.platform == 'windows'
 #      id: upload-unsigned-executables
 #      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
 #      with:
@@ -1421,7 +1421,7 @@ jobs:
 #        retention-days: 1
 #
 #    - name: Submit executables for signing (Windows)
-#      if: runner.platform == 'windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
+#      if: matrix.platform == 'windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
 #      id: sign-executables
 #      uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # 3.2
 #      with:
@@ -1435,13 +1435,13 @@ jobs:
 #        output-artifact-directory: signed/executables
 #
 #    - name: Replace executables with signed ones (Windows)
-#      if: runner.platform == 'windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
+#      if: matrix.platform == 'windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
 #      run: |
 #        Copy-Item -Path 'signed\executables\*' -Destination 'doxygen-install\bin' -Force
 #      shell: pwsh
 #
 #    - name: Create installer (Windows)
-#      if: runner.platform == 'windows'
+#      if: matrix.platform == 'windows'
 #      run: |
 #        Write-Host "Using version: '${{ steps.doxygen-version.outputs.version }}'"
 #        (Get-Content .\windows\doxygen.iss -Raw) -replace '\$VERSION','${{ steps.doxygen-version.outputs.version }}' | Set-Content -Encoding ASCII .\doxygen-versioned.iss
@@ -1470,7 +1470,7 @@ jobs:
 #      shell: pwsh
 #
 #    - name: Upload unsigned installer (Windows)
-#      if: runner.platform == 'windows'
+#      if: matrix.platform == 'windows'
 #      id: upload-unsigned-installer
 #      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
 #      with:
@@ -1479,7 +1479,7 @@ jobs:
 #        retention-days: 1
 #
 #    - name: Submit installer for signing (Windows)
-#      if: runner.platform == 'windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
+#      if: matrix.platform == 'windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
 #      id: sign-installer
 #      uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # 3.2
 #      with:
@@ -1493,13 +1493,13 @@ jobs:
 #        output-artifact-directory: signed/installer
 #
 #    - name: Replace installer with signed one (Windows)
-#      if: runner.platform == 'windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
+#      if: matrix.platform == 'windows' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
 #      run: |
 #        Copy-Item -Path 'signed\installer\doxygen-${{ steps.doxygen-version.outputs.version }}${{ matrix.setup_suffix }}-setup.exe' -Destination 'installer\doxygen-${{ steps.doxygen-version.outputs.version }}${{ matrix.setup_suffix }}-setup.exe' -Force
 #      shell: pwsh
 
     - name: Create installer (macOS)
-      if: runner.platform == 'macos'
+      if: matrix.platform == 'macos'
       run: |
         mkdir installer
 
@@ -1519,7 +1519,7 @@ jobs:
       shell: bash
 
     - name: Codesign executable (macOS)
-      if: runner.platform == 'macos' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
+      if: matrix.platform == 'macos' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
       env:
         MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
         MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
@@ -1571,7 +1571,7 @@ jobs:
       shell: bash
 
     - name: Create installer continued (macOS)
-      if: runner.platform == 'macos'
+      if: matrix.platform == 'macos'
       run: |
         /usr/sbin/diskutil rename image Doxygen
         hdiutil detach image
@@ -1589,7 +1589,7 @@ jobs:
       shell: bash
 
     - name: Notarization and Stapling (macOS)
-      if: runner.platform == 'macos' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
+      if: matrix.platform == 'macos' && github.repository == 'doxygen/doxygen-release' # Do not run signing step on forks
       env:
         MACOS_SIGNID: ${{ secrets.MACOS_SIGNID }}
         MACOS_NOTARIZATION_USER: ${{ secrets.MACOS_NOTARIZATION_USER }}
@@ -1600,7 +1600,7 @@ jobs:
       shell: bash
 
     - name: Create installer (Linux)
-      if: runner.platform == 'linux'
+      if: matrix.platform == 'linux'
       run: |
         VERSION=${{ steps.doxygen-version.outputs.version }}
 
@@ -1648,56 +1648,56 @@ jobs:
 #------------------------------------- upload individual artifacts
 
     - name: Upload Doxygen build (Windows/setup.exe)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: doxygen-${{ steps.doxygen-version.outputs.version }}${{ matrix.setup_suffix }}-setup.exe
         path: installer/doxygen-${{ steps.doxygen-version.outputs.version }}${{ matrix.setup_suffix }}-setup.exe
 
     - name: Upload Doxygen build (Windows/doxygen-x64.zip)
-      if: runner.platform == 'windows'
+      if: matrix.platform == 'windows'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: doxygen-${{ steps.doxygen-version.outputs.version }}.windows.${{ matrix.package_arch }}.bin.zip
         path: installer/doxygen-${{ steps.doxygen-version.outputs.version }}.windows.${{ matrix.package_arch }}.bin.zip
 
     - name: Upload Doxygen build (Windows/doxygen_manual.chm)
-      if: runner.platform == 'windows' && matrix.cpu == 'intel'
+      if: matrix.platform == 'windows' && matrix.cpu == 'intel'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: doxygen_manual-${{ steps.doxygen-version.outputs.version }}.chm.zip
         path: installer/doxygen_manual-${{ steps.doxygen-version.outputs.version }}.chm.zip
 
     - name: Upload Doxygen build (macOS/doxygen.dmg)
-      if: runner.platform == 'macos'
+      if: matrix.platform == 'macos'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: Doxygen-${{ steps.doxygen-version.outputs.version }}-${{ matrix.cpu }}.dmg
         path: installer/Doxygen-${{ steps.doxygen-version.outputs.version }}-${{ matrix.cpu }}.dmg
 
     - name: Upload Doxygen build (macOS/doxygen-mac.zip)
-      if: runner.platform == 'macos'
+      if: matrix.platform == 'macos'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: doxygen-${{ steps.doxygen-version.outputs.version }}-mac-${{ matrix.cpu }}.zip
         path: installer/doxygen-${{ steps.doxygen-version.outputs.version }}-mac-${{ matrix.cpu }}.zip
 
     - name: Upload Doxygen build (Linux/doxygen.src.tar.gz)
-      if: runner.platform == 'linux' && matrix.cpu == 'intel'
+      if: matrix.platform == 'linux' && matrix.cpu == 'intel'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: doxygen-${{ steps.doxygen-version.outputs.version }}.src.tar.gz
         path: installer/doxygen-${{ steps.doxygen-version.outputs.version }}.src.tar.gz
 
     - name: Upload Doxygen build (Linux/doxygen.linux.bin.tar.gz)
-      if: runner.platform == 'linux'
+      if: matrix.platform == 'linux'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: doxygen-${{ steps.doxygen-version.outputs.version }}.linux${{ matrix.package_suffix }}.bin.tar.gz
         path: installer/doxygen-${{ steps.doxygen-version.outputs.version }}.linux${{ matrix.package_suffix }}.bin.tar.gz
 
     - name: Upload Doxygen build (Linux/doxygen_manual.pdf.zip)
-      if: runner.platform == 'linux' && matrix.cpu == 'intel'
+      if: matrix.platform == 'linux' && matrix.cpu == 'intel'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: doxygen_manual-${{ steps.doxygen-version.outputs.version }}.pdf.zip
