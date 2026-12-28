@@ -181,9 +181,9 @@ jobs:
           -DLLVM_PARALLEL_LINK_JOBS=1 \
           -DLLVM_LINK_LLVM_DYLIB=OFF \
           -DLIBCLANG_BUILD_STATIC=ON \
-          -DCLANG_LINK_CLANG_DYLIB=OFF \
-          cmake --build . --parallel 2
-          cmake --install .
+          -DCLANG_LINK_CLANG_DYLIB=OFF
+        cmake --build . --parallel 2
+        cmake --install .
       shell: bash
 
     - name: Set up MSVC dev command prompt (Windows)
