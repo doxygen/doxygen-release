@@ -63,7 +63,7 @@ jobs:
          #   archive_format: zip
          #   llvm_version: 21.1.8
          #   msvc_arch: arm64
-          - os: macos-15
+          - os: avrea-macos-15
             cpu: arm
             extension: ""
             archive_format: tar.gz
@@ -295,7 +295,7 @@ jobs:
          #   extension: .exe
          #   archive_format: zip
          #   msvc_arch: arm64
-          - os: macos-15
+          - os: avrea-macos-15
             cpu: arm
             extension: ""
             archive_format: tar.gz
@@ -533,7 +533,7 @@ jobs:
        #     msvc_arch: arm64
        #     # Let Qt detect the native ARM64 mkspec; explicitly passing it enables cross-compilation.
        #     qt_platform_args: ""
-          - os: macos-15
+          - os: avrea-macos-15
             cpu: arm
             extension: ""
             archive_format: tar.gz
@@ -838,7 +838,7 @@ jobs:
          #   msvc_arch: arm64
          #   package_arch: arm64
          #   setup_suffix: -arm64
-          - os: macos-15
+          - os: avrea-macos-15
             cpu: arm
             extension: ""
             archive_format: tar.gz
