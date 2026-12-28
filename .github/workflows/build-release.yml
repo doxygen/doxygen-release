@@ -113,10 +113,17 @@ jobs:
 
 #------------------------------------- setup macOS environment for LLVM
 
+    - name: Set up MacPorts (macOS)
+      if: matrix.platform == 'macos'
+      id: macports
+      uses: melusina-org/setup-macports@66fd4bdb47d9eb8033b1f2634479d1cc8c556b7f # v1.1.8
+      with:
+        cache: disable
+
     - name: Install dependencies (macOS)
       if: matrix.platform == 'macos'
       run: |
-        brew install cmake ninja
+        sudo "${{ steps.macports.outputs.prefix }}/bin/port" -N install cmake ninja
       shell: bash
 
 #------------------------------------- determine LLVM version to use
@@ -140,7 +147,7 @@ jobs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: llvm-install
-        key: llvm-install-${{ steps.llvm-version.outputs.tag }}-${{ matrix.os }}
+        key: llvm-install-${{ steps.llvm-version.outputs.tag }}-${{ matrix.os }}${{ matrix.platform == 'macos' && '-macports' || '' }}
 
     - name: Download LLVM source code
       if: steps.cache-llvm-install.outputs.cache-hit != 'true'
@@ -376,10 +383,17 @@ jobs:
 
 #------------------------------------- setup macOS environment for Xapian
 
+      - name: Set up MacPorts (macOS)
+        if: matrix.platform == 'macos'
+        id: macports
+        uses: melusina-org/setup-macports@66fd4bdb47d9eb8033b1f2634479d1cc8c556b7f # v1.1.8
+        with:
+          cache: disable
+
       - name: Install dependencies (macOS)
         if: matrix.platform == 'macos'
         run: |
-          brew install autoconf automake libtool libmagic
+          sudo "${{ steps.macports.outputs.prefix }}/bin/port" -N install autoconf automake libtool libmagic wget
         shell: bash
 
 #------------------------------------- determine version of Xapian to use
@@ -618,10 +632,17 @@ jobs:
 
 #------------------------------------- setup macOS environment for Qt6
 
+    - name: Set up MacPorts (macOS)
+      if: matrix.platform == 'macos'
+      id: macports
+      uses: melusina-org/setup-macports@66fd4bdb47d9eb8033b1f2634479d1cc8c556b7f # v1.1.8
+      with:
+        cache: disable
+
     - name: Install dependencies (macOS)
       if: matrix.platform == 'macos'
       run: |
-        brew install cmake ninja
+        sudo "${{ steps.macports.outputs.prefix }}/bin/port" -N install cmake ninja
         which ninja
       shell: bash
 
@@ -644,7 +665,7 @@ jobs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: qt6-install
-        key: qt6-install-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}
+        key: qt6-install-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}${{ matrix.platform == 'macos' && '-macports' || '' }}
 
     - name: Download Qt6 source code
       if: steps.cache-qt6-install.outputs.cache-hit != 'true'
@@ -1006,14 +1027,17 @@ jobs:
 
 #------------------------------------- setup macOS environment
 
+    - name: Set up MacPorts (macOS)
+      if: matrix.platform == 'macos'
+      id: macports
+      uses: melusina-org/setup-macports@66fd4bdb47d9eb8033b1f2634479d1cc8c556b7f # v1.1.8
+      with:
+        cache: disable
+
     - name: Install dependencies (macOS)
       if: matrix.platform == 'macos'
       run: |
-        brew install cmake ninja flex bison ossp-uuid
-        # make sure flex and bison from brew are found and not the one from the system.
-        echo "$(brew --prefix bison)/bin" >> $GITHUB_PATH
-        echo "$(brew --prefix flex)/bin" >> $GITHUB_PATH
-        echo "LOC=$(brew --prefix ossp-uuid)"
+        sudo "${{ steps.macports.outputs.prefix }}/bin/port" -N install cmake ninja flex bison ossp-uuid
       shell: bash
 
 #------------------------------------- install Visual Studio compiler
@@ -1279,7 +1303,7 @@ jobs:
       run: |
         mkdir -p doxygen/build
         cd doxygen/build
-        UUID_FLAG="-DUUID_LIB=$(brew --prefix ossp-uuid)/lib/libuuid.a"
+        UUID_FLAG="-DUUID_LIB=${{ steps.macports.outputs.prefix }}/lib/libuuid.a"
         echo "UUID_FLAG=$UUID_FLAG"
         cmake .. -G "Unix Makefiles" \
           -DCMAKE_BUILD_TYPE="${{ env.BUILD_TYPE }}" \
@@ -1330,7 +1354,32 @@ jobs:
       run: |
         cd doxygen/build
         make -j$(nproc)
+      shell: bash
+
+    - name: Build Doxygen Documentation (Linux)
+      id: generate_docs
+      if: matrix.platform == 'linux'
+      run: |
+        cd doxygen/build
         make docs
+      shell: bash
+
+    - name: Dump LaTeX log (documentation failure)
+      shell: bash
+      run: |
+        log="doxygen/build/latex/doxygen_manual.log"
+        if [ -f "$log" ]; then
+          echo "=== $log ==="
+          cat "$log"
+        else
+          echo "LaTeX log file $log not found"
+        fi
+      if: ${{ failure() && steps.generate_docs.outcome == 'failure' }}
+
+    - name: Install Doxygen (Linux)
+      if: matrix.platform == 'linux'
+      run: |
+        cd doxygen/build
         make install
       shell: bash
 
