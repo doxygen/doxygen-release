@@ -1135,8 +1135,12 @@ jobs:
     - name: Configure CMake for Doxygen (macOS)
       if: matrix.platform == 'macos'
       run: |
+        # With AppleClang the 'libclang' target is the shared library, which we do not ship.
+        sed -i.bak 's/set(CLANG_LIBS libclang clangTooling)/set(CLANG_LIBS libclang_static clangTooling)/' doxygen/src/CMakeLists.txt
         mkdir -p doxygen/build
         cd doxygen/build
+        # Use the system libiconv and libz instead of the MacPorts ones, which users do not have.
+        SDK="$(xcrun --show-sdk-path)"
         UUID_FLAG="-DUUID_LIB=${{ steps.macports.outputs.prefix }}/lib/libuuid.a"
         echo "UUID_FLAG=$UUID_FLAG"
         cmake .. -G "Unix Makefiles" \
@@ -1145,6 +1149,10 @@ jobs:
           -DXAPIAN_LIBRARIES="${{ github.workspace }}/xapian-install/lib/libxapian.a" \
           -DXAPIAN_INCLUDE_DIR="${{ github.workspace }}/xapian-install/include" \
           $UUID_FLAG \
+          -DIconv_INCLUDE_DIR="$SDK/usr/include" \
+          -DIconv_LIBRARY="$SDK/usr/lib/libiconv.tbd" \
+          -DZLIB_INCLUDE_DIR="$SDK/usr/include" \
+          -DZLIB_LIBRARY="$SDK/usr/lib/libz.tbd" \
           -DLLVM_DIR="${{ github.workspace }}/llvm-install/lib/cmake/llvm" \
           -DClang_DIR="${{ github.workspace }}/llvm-install/lib/cmake/clang" \
           -DQt6_DIR="${{ github.workspace }}/qt6-install/lib/cmake/Qt6" \
@@ -1264,6 +1272,21 @@ jobs:
         ls -lh ${{ github.workspace }}\doxygen-install\bin\doxygen${{ matrix.extension }}
         ${{ github.workspace }}\doxygen-install\bin\doxygen${{ matrix.extension }} --version || echo "Note: doxygen version check failed (may be expected on some platforms)"
       shell: cmd
+
+    - name: Verify library dependencies (macOS)
+      if: matrix.platform == 'macos'
+      run: |
+        cd doxygen/build/bin
+        for binary in doxygen doxyindexer doxysearch.cgi doxywizard; do
+          deps=$(otool -L "$binary" | tail -n +2)
+          echo "$binary:"
+          echo "$deps"
+          if echo "$deps" | grep -vE '^[[:space:]]+(/usr/lib/|/System/Library/)'; then
+            echo "::error::$binary depends on the non-system libraries listed above"
+            exit 1
+          fi
+        done
+      shell: bash
 
 #------------------------------------- create installation artifacts
 
