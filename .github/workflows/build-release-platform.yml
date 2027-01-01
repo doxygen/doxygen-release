@@ -101,7 +101,7 @@ jobs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: llvm-install
-        key: llvm-install-${{ steps.llvm-version.outputs.tag }}-${{ matrix.os }}${{ matrix.platform == 'macos' && '-macports' || '' }}
+        key: llvm-install-${{ steps.llvm-version.outputs.tag }}-${{ matrix.os }}${{ matrix.variant }}${{ matrix.platform == 'macos' && '-macports' || '' }}
 
     - name: Download LLVM source code
       if: steps.cache-llvm-install.outputs.cache-hit != 'true'
@@ -127,7 +127,16 @@ jobs:
         fi
         mkdir -p llvm-project/build
         cd llvm-project/build
+        universal_args=()
+        parallel=2
+        if [ -n "${{ matrix.macos_archs }}" ]; then
+          # MacPorts libraries (e.g. zlib) are arm64 only, so keep CMake away from them.
+          universal_args=("-DCMAKE_OSX_ARCHITECTURES=${{ matrix.macos_archs }}" "-DCMAKE_IGNORE_PATH=/opt/local/lib;/opt/local/include")
+          # Every file is compiled twice, use all cores to stay within the job time limit.
+          parallel=$(sysctl -n hw.ncpu)
+        fi
         cmake ../llvm \
+          "${universal_args[@]}" \
           -G "Unix Makefiles" \
           -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} \
           -DCMAKE_INSTALL_PREFIX=${{ github.workspace }}/llvm-install \
@@ -149,7 +158,15 @@ jobs:
           -DLLVM_LINK_LLVM_DYLIB=OFF \
           -DLIBCLANG_BUILD_STATIC=ON \
           -DCLANG_LINK_CLANG_DYLIB=OFF
-        cmake --build . --parallel 2
+        if [ -n "${{ matrix.macos_archs }}" ]; then
+          # The default target triple is fixed at configure time to that of the build
+          # host. Make each slice of libclang default to its own architecture.
+          header=include/llvm/Config/llvm-config.h
+          os=$(sed -n 's/^#define LLVM_DEFAULT_TARGET_TRIPLE "[^-]*-\(.*\)"$/\1/p' $header)
+          test -n "$os"
+          printf '\n#undef LLVM_DEFAULT_TARGET_TRIPLE\n#ifdef __x86_64__\n#define LLVM_DEFAULT_TARGET_TRIPLE "x86_64-%s"\n#else\n#define LLVM_DEFAULT_TARGET_TRIPLE "arm64-%s"\n#endif\n' "$os" "$os" >> $header
+        fi
+        cmake --build . --parallel $parallel
         cmake --install .
       shell: bash
 
@@ -207,13 +224,25 @@ jobs:
         fi
       shell: bash
 
+    - name: Verify universal build (macOS)
+      if: matrix.macos_archs
+      run: |
+        macos/verify-universal.sh llvm-install
+        arch -x86_64 /usr/bin/true || sudo softwareupdate --install-rosetta --agree-to-license
+        for cpu in x86_64 arm64; do
+          triple=$(arch -$cpu llvm-install/bin/clang -print-target-triple)
+          echo "The $cpu slice targets $triple"
+          [[ $triple == $cpu-apple-* ]]
+        done
+      shell: bash
+
 #------------------------------------- create LLVM artifacts to upload
 
     - name: Create build artifact (Linux/macOS)
       if: matrix.platform != 'windows'
       run: |
         cd ${{ github.workspace }}
-        tar -czf llvm-static-${{ steps.llvm-version.outputs.version }}-${{ matrix.os }}.tar.gz -C llvm-install .
+        tar -czf llvm-static-${{ steps.llvm-version.outputs.version }}-${{ matrix.os }}${{ matrix.variant }}.tar.gz -C llvm-install .
       shell: bash
 
     - name: Create build artifact (Windows)
@@ -227,8 +256,8 @@ jobs:
     - name: Upload LLVM static build
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: llvm-static-${{ steps.llvm-version.outputs.version }}-${{ matrix.os }}
-        path: llvm-static-${{ steps.llvm-version.outputs.version }}-${{ matrix.os }}.${{ matrix.archive_format }}
+        name: llvm-static-${{ steps.llvm-version.outputs.version }}-${{ matrix.os }}${{ matrix.variant }}
+        path: llvm-static-${{ steps.llvm-version.outputs.version }}-${{ matrix.os }}${{ matrix.variant }}.${{ matrix.archive_format }}
         retention-days: 30
 
 #===============================================================
@@ -346,11 +375,17 @@ jobs:
         run: |
           VERSION="${{ steps.xapian-version.outputs.version }}"
           cd xapian/xapian-core-$VERSION
+          universal_args=()
+          if [ -n "${{ matrix.macos_archs }}" ]; then
+            # dependency tracking does not work with multiple -arch options
+            universal_args=(--disable-dependency-tracking)
+          fi
           ./configure \
             --prefix=${{ github.workspace }}/xapian-install \
             --enable-static=yes \
             --enable-shared=no \
             --disable-documentation \
+            "${universal_args[@]}"
         shell: bash
 
 #------------------------------------- configure Xapian build for Windows
@@ -400,8 +435,16 @@ jobs:
         run: |
           VERSION="${{ steps.xapian-version.outputs.version }}"
           cd xapian/xapian-core-$VERSION
-          make
-          make install
+          universal_flags=()
+          if [ -n "${{ matrix.macos_archs }}" ]; then
+            # Passed to make only: configure also runs the preprocessor with these
+            # flags, which clang does not support with multiple -arch options.
+            archs="${{ matrix.macos_archs }}"
+            flags="-g -O2 -arch ${archs//;/ -arch }"
+            universal_flags=("CFLAGS=$flags" "CXXFLAGS=$flags")
+          fi
+          make "${universal_flags[@]}"
+          make "${universal_flags[@]}" install
         shell: bash
 
 #------------------------------------- verify Xapian build results
@@ -418,13 +461,18 @@ jobs:
           fi
         shell: bash
 
+      - name: Verify universal build (macOS)
+        if: matrix.macos_archs
+        run: macos/verify-universal.sh xapian-install
+        shell: bash
+
 #------------------------------------- create Xapian build artifacts to upload
 
       - name: Create build artifact (Linux/macOS)
         if: matrix.platform != 'windows'
         run: |
           cd ${{ github.workspace }}
-          tar -czf xapian-static-${{ steps.xapian-version.outputs.version }}-${{ matrix.os }}.tar.gz -C xapian-install .
+          tar -czf xapian-static-${{ steps.xapian-version.outputs.version }}-${{ matrix.os }}${{ matrix.variant }}.tar.gz -C xapian-install .
         shell: bash
 
       - name: Create build artifact (Windows)
@@ -438,8 +486,8 @@ jobs:
       - name: Upload Xapian static build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: xapian-static-${{ steps.xapian-version.outputs.version }}-${{ matrix.os }}
-          path: xapian-static-${{ steps.xapian-version.outputs.version }}-${{ matrix.os }}.${{ matrix.archive_format }}
+          name: xapian-static-${{ steps.xapian-version.outputs.version }}-${{ matrix.os }}${{ matrix.variant }}
+          path: xapian-static-${{ steps.xapian-version.outputs.version }}-${{ matrix.os }}${{ matrix.variant }}.${{ matrix.archive_format }}
           retention-days: 30
 
 #===============================================================
@@ -544,7 +592,7 @@ jobs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: qt6-install
-        key: qt6-install-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}${{ matrix.platform == 'macos' && '-macports' || '' }}
+        key: qt6-install-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}${{ matrix.variant }}${{ matrix.platform == 'macos' && '-macports' || '' }}
 
     - name: Download Qt6 source code
       if: steps.cache-qt6-install.outputs.cache-hit != 'true'
@@ -614,7 +662,7 @@ jobs:
       if: matrix.platform == 'macos' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         cd qt6-source/qtbase
-        ./configure -static -static-runtime -release -prefix ${{ github.workspace }}/qt6-install -platform macx-clang -qt-zlib -qt-pcre -qt-libpng -qt-libjpeg -qt-freetype -opengl desktop -sql-sqlite -no-openssl -opensource -confirm-license -make libs -nomake tools -nomake tests
+        ./configure -static -static-runtime -release -prefix ${{ github.workspace }}/qt6-install -platform macx-clang -qt-zlib -qt-pcre -qt-libpng -qt-libjpeg -qt-freetype -opengl desktop -sql-sqlite -no-openssl -opensource -confirm-license -make libs -nomake tools -nomake tests ${{ matrix.macos_archs && format('-- "-DCMAKE_OSX_ARCHITECTURES={0}" "-DCMAKE_IGNORE_PATH=/opt/local/lib;/opt/local/include"', matrix.macos_archs) || '' }}
         cmake --build . --parallel
         cmake --install .
       shell: bash
@@ -632,7 +680,7 @@ jobs:
       if: matrix.platform != 'windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         cd qt6-source/qttools
-        ${{ github.workspace }}/qt6-install/bin/qt-configure-module .
+        ${{ github.workspace }}/qt6-install/bin/qt-configure-module . ${{ matrix.macos_archs && '-- "-DCMAKE_IGNORE_PATH=/opt/local/lib;/opt/local/include"' || '' }}
         cmake --build . --parallel
         cmake --install .
       shell: bash
@@ -650,7 +698,7 @@ jobs:
       if: matrix.platform != 'windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         cd qt6-source/qtsvg
-        ${{ github.workspace }}/qt6-install/bin/qt-configure-module .
+        ${{ github.workspace }}/qt6-install/bin/qt-configure-module . ${{ matrix.macos_archs && '-- "-DCMAKE_IGNORE_PATH=/opt/local/lib;/opt/local/include"' || '' }}
         cmake --build . --parallel
         cmake --install .
       shell: bash
@@ -668,7 +716,7 @@ jobs:
       if: matrix.platform != 'windows' && steps.cache-qt6-install.outputs.cache-hit != 'true'
       run: |
         cd qt6-source/qttranslations
-        ${{ github.workspace }}/qt6-install/bin/qt-configure-module .
+        ${{ github.workspace }}/qt6-install/bin/qt-configure-module . ${{ matrix.macos_archs && '-- "-DCMAKE_IGNORE_PATH=/opt/local/lib;/opt/local/include"' || '' }}
         cmake --build . --parallel
         cmake --install .
       shell: bash
@@ -688,13 +736,18 @@ jobs:
         fi
       shell: bash
 
+    - name: Verify universal build (macOS)
+      if: matrix.macos_archs
+      run: macos/verify-universal.sh qt6-install
+      shell: bash
+
 #------------------------------------- create Qt6 build artifacts to upload
 
     - name: Create build artifact (Linux/macOS)
       if: matrix.platform != 'windows'
       run: |
         cd ${{ github.workspace }}
-        tar -czf qt6-static-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}.tar.gz -C qt6-install .
+        tar -czf qt6-static-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}${{ matrix.variant }}.tar.gz -C qt6-install .
       shell: bash
 
     - name: Create build artifact (Windows)
@@ -708,8 +761,8 @@ jobs:
     - name: Upload Qt6 static build
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: qt6-static-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}
-        path: qt6-static-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}.${{ matrix.archive_format }}
+        name: qt6-static-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}${{ matrix.variant }}
+        path: qt6-static-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}${{ matrix.variant }}.${{ matrix.archive_format }}
         retention-days: 30
 
 #===============================================================
@@ -871,7 +924,16 @@ jobs:
     - name: Install dependencies (macOS)
       if: matrix.platform == 'macos'
       run: |
-        sudo "${{ steps.macports.outputs.prefix }}/bin/port" -N install cmake ninja flex bison ossp-uuid
+        port="${{ steps.macports.outputs.prefix }}/bin/port"
+        if [ -n "${{ matrix.macos_archs }}" ]; then
+          # libuuid is linked into doxygen. Install it before the build tools, otherwise
+          # dependencies shared with these are already installed for one architecture only.
+          sudo "$port" -N install ossp-uuid +universal
+          sudo "$port" -N install cmake ninja flex bison
+          macos/verify-universal.sh "${{ steps.macports.outputs.prefix }}/lib/libuuid.a"
+        else
+          sudo "$port" -N install cmake ninja flex bison ossp-uuid
+        fi
       shell: bash
 
 #------------------------------------- install Visual Studio compiler
@@ -994,7 +1056,7 @@ jobs:
     - name: Download LLVM artifacts
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
-        name: llvm-static-${{ matrix.llvm_versioN }}-${{ matrix.os }}
+        name: llvm-static-${{ matrix.llvm_versioN }}-${{ matrix.os }}${{ matrix.variant }}
         path: llvm-artifact
 
     - name: Extract LLVM version from artifact
@@ -1013,7 +1075,7 @@ jobs:
         mkdir -p llvm-install
         ls llvm-artifact
         # Extract the tar.gz archive to the install directory
-        tar -xzf llvm-artifact/llvm-static-${{ steps.llvm-version.outputs.version }}-${{ matrix.os }}.tar.gz -C llvm-install
+        tar -xzf llvm-artifact/llvm-static-${{ steps.llvm-version.outputs.version }}-${{ matrix.os }}${{ matrix.variant }}.tar.gz -C llvm-install
         ls llvm-install
       shell: bash
 
@@ -1031,7 +1093,7 @@ jobs:
     - name: Download Qt6 artifacts
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
-        name: qt6-static-${{ env.QT6_VERSION }}-${{ matrix.os }}
+        name: qt6-static-${{ env.QT6_VERSION }}-${{ matrix.os }}${{ matrix.variant }}
         path: qt6-artifact
 
     - name: Extract Qt6 version from artifact
@@ -1050,7 +1112,7 @@ jobs:
         mkdir -p qt6-install
         ls qt6-artifact
         # Extract the tar.gz archive to the install directory
-        tar -xzf qt6-artifact/qt6-static-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}.tar.gz -C qt6-install
+        tar -xzf qt6-artifact/qt6-static-${{ steps.qt6-version.outputs.version }}-${{ matrix.os }}${{ matrix.variant }}.tar.gz -C qt6-install
         ls qt6-install
       shell: bash
 
@@ -1068,7 +1130,7 @@ jobs:
     - name: Download Xapian artifacts
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
-        name: xapian-static-${{ env.XAPIAN_VERSION }}-${{ matrix.os }}
+        name: xapian-static-${{ env.XAPIAN_VERSION }}-${{ matrix.os }}${{ matrix.variant }}
         path: xapian-artifact
 
     - name: Extract Xapian version from artifact
@@ -1087,7 +1149,7 @@ jobs:
         mkdir -p xapian-install
         ls xapian-artifact
         # Extract the tar.gz archive to the install directory
-        tar -xzf xapian-artifact/xapian-static-${{ steps.xapian-version.outputs.version }}-${{ matrix.os }}.tar.gz -C xapian-install
+        tar -xzf xapian-artifact/xapian-static-${{ steps.xapian-version.outputs.version }}-${{ matrix.os }}${{ matrix.variant }}.tar.gz -C xapian-install
         ls xapian-install
       shell: bash
 
@@ -1145,6 +1207,7 @@ jobs:
         echo "UUID_FLAG=$UUID_FLAG"
         cmake .. -G "Unix Makefiles" \
           -DCMAKE_BUILD_TYPE="${{ env.BUILD_TYPE }}" \
+          -DCMAKE_OSX_ARCHITECTURES="${{ matrix.macos_archs }}" \
           -DCMAKE_INSTALL_PREFIX="${{ github.workspace }}/doxygen-install" \
           -DXAPIAN_LIBRARIES="${{ github.workspace }}/xapian-install/lib/libxapian.a" \
           -DXAPIAN_INCLUDE_DIR="${{ github.workspace }}/xapian-install/include" \
@@ -1278,7 +1341,8 @@ jobs:
       run: |
         cd doxygen/build/bin
         for binary in doxygen doxyindexer doxysearch.cgi doxywizard; do
-          deps=$(otool -L "$binary" | tail -n +2)
+          # only the indented lines are dependencies, the others name the file and architecture
+          deps=$(otool -arch all -L "$binary" | grep '^[[:space:]]')
           echo "$binary:"
           echo "$deps"
           if echo "$deps" | grep -vE '^[[:space:]]+(/usr/lib/|/System/Library/)'; then
@@ -1286,6 +1350,13 @@ jobs:
             exit 1
           fi
         done
+      shell: bash
+
+    - name: Test both architectures (macOS)
+      if: matrix.macos_archs
+      run: |
+        arch -x86_64 /usr/bin/true || sudo softwareupdate --install-rosetta --agree-to-license
+        macos/test-universal.sh doxygen/build/bin
       shell: bash
 
 #------------------------------------- create installation artifacts

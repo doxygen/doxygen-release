@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   build-platform:
-    name: Build (${{ matrix.os }})
+    name: Build (${{ matrix.os }}${{ matrix.variant }})
     strategy:
       fail-fast: false
       matrix:
@@ -73,6 +73,16 @@ jobs:
             archive_format: tar.gz
             llvm_version: 21.1.8
             platform: macos
+          # Universal (x86_64 + arm64) build, meant to replace the two macOS builds above.
+          - os: macos-15
+            cpu: universal
+            extension: ""
+            archive_format: tar.gz
+            llvm_version: 21.1.8
+            platform: macos
+            macos_archs: x86_64;arm64
+            # keeps artifact and cache names apart from the other macos-15 build
+            variant: -universal
     uses: ./.github/workflows/build-release-platform.yml
     with:
       target: ${{ toJSON(matrix) }}
