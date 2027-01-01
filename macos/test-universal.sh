@@ -13,9 +13,17 @@ trap 'rm -rf "$work"' EXIT
 
 for cpu in x86_64 arm64; do
   echo "=== $cpu ==="
-  for tool in $tools; do
+  for tool in doxygen doxyindexer doxysearch.cgi; do
     arch -$cpu "$bin/$tool" --version
   done
+
+  # doxywizard is a GUI program, even --version opens a dialog. So only check
+  # that it starts, i.e. that it is still running after a few seconds.
+  arch -$cpu "$bin/doxywizard" --version &
+  sleep 10
+  kill $!          # fails if doxywizard has already exited
+  wait $! || true
+  echo "doxywizard started"
 
   # generate documentation (using libclang) and search it (using Xapian)
   mkdir "$work/$cpu"

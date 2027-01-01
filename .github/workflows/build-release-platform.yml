@@ -925,14 +925,10 @@ jobs:
       if: matrix.platform == 'macos'
       run: |
         port="${{ steps.macports.outputs.prefix }}/bin/port"
-        if [ -n "${{ matrix.macos_archs }}" ]; then
-          # libuuid is linked into doxygen. Install it before the build tools, otherwise
-          # dependencies shared with these are already installed for one architecture only.
-          sudo "$port" -N install ossp-uuid +universal
-          sudo "$port" -N install cmake ninja flex bison
-          macos/verify-universal.sh "${{ steps.macports.outputs.prefix }}/lib/libuuid.a"
-        else
-          sudo "$port" -N install cmake ninja flex bison ossp-uuid
+        sudo "$port" -N install cmake ninja flex bison
+        # The universal build uses the UUID functions of macOS itself.
+        if [ -z "${{ matrix.macos_archs }}" ]; then
+          sudo "$port" -N install ossp-uuid
         fi
       shell: bash
 
@@ -1203,7 +1199,12 @@ jobs:
         cd doxygen/build
         # Use the system libiconv and libz instead of the MacPorts ones, which users do not have.
         SDK="$(xcrun --show-sdk-path)"
-        UUID_FLAG="-DUUID_LIB=${{ steps.macports.outputs.prefix }}/lib/libuuid.a"
+        UUID_LIB="${{ steps.macports.outputs.prefix }}/lib/libuuid.a"
+        if [ -n "${{ matrix.macos_archs }}" ]; then
+          # uuid_generate, as used by Xapian, is part of the (universal) system library.
+          UUID_LIB="$SDK/usr/lib/libSystem.tbd"
+        fi
+        UUID_FLAG="-DUUID_LIB=$UUID_LIB"
         echo "UUID_FLAG=$UUID_FLAG"
         cmake .. -G "Unix Makefiles" \
           -DCMAKE_BUILD_TYPE="${{ env.BUILD_TYPE }}" \
