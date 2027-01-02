@@ -61,18 +61,19 @@ jobs:
          #   # Let Qt detect the native ARM64 mkspec; explicitly passing it enables cross-compilation.
          #   qt_platform_args: ""
          #   platform: windows
-          - os: macos-15
-            cpu: arm
-            extension: ""
-            archive_format: tar.gz
-            llvm_version: 21.1.8
-            platform: macos
-          - os: macos-15-intel
-            cpu: intel
-            extension: ""
-            archive_format: tar.gz
-            llvm_version: 21.1.8
-            platform: macos
+         #  Alternative for universal Windows build
+         # - os: macos-15
+         #   cpu: arm
+         #   extension: ""
+         #   archive_format: tar.gz
+         #   llvm_version: 21.1.8
+         #   platform: macos
+         # - os: macos-15-intel
+         #   cpu: intel
+         #   extension: ""
+         #   archive_format: tar.gz
+         #   llvm_version: 21.1.8
+         #   platform: macos
           # Universal (x86_64 + arm64) build, meant to replace the two macOS builds above.
           - os: macos-15
             cpu: universal

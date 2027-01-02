@@ -275,10 +275,29 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+#------------------------------------- determine version of Xapian to use
+
+      - name: Get latest Xapian stable release tag
+        id: xapian-version
+        run: |
+          VERSION="${{ env.XAPIAN_VERSION }}"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "Extracted version: $VERSION"
+        shell: bash
+
+#------------------------------------- reuse a previously built Xapian
+
+      - name: Cache Xapian install
+        id: cache-xapian-install
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: xapian-install
+          key: xapian-install-${{ steps.xapian-version.outputs.version }}-${{ matrix.os }}${{ matrix.variant }}${{ matrix.platform == 'macos' && '-macports' || '' }}${{ matrix.platform == 'windows' && format('-zlib{0}', env.ZLIB_VERSION) || '' }}
+
 #------------------------------------- setup Linux environment for Xapian
 
       - name: Install dependencies (Linux)
-        if: matrix.platform == 'linux'
+        if: matrix.platform == 'linux' && steps.cache-xapian-install.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -295,19 +314,19 @@ jobs:
 #------------------------------------- setup Windows environment for Xapian
 
       - name: Install dependencies (Windows)
-        if: matrix.platform == 'windows'
+        if: matrix.platform == 'windows' && steps.cache-xapian-install.outputs.cache-hit != 'true'
         run: |
           choco install wget -y
         shell: bash
 
       - name: Set up MSVC dev command prompt (Windows)
-        if: matrix.platform == 'windows'
+        if: matrix.platform == 'windows' && steps.cache-xapian-install.outputs.cache-hit != 'true'
         uses: TheMrMilchmann/setup-msvc-dev@b01428496a7be6ea8716337c299ffccc9fadc0c8 # v4.1.1
         with:
           arch: ${{ matrix.msvc_arch }}
 
       - name: Build zlib (Windows)
-        if: matrix.platform == 'windows'
+        if: matrix.platform == 'windows' && steps.cache-xapian-install.outputs.cache-hit != 'true'
         shell: cmd
         run: |
           tar -zxf third-party/zlib-${{ env.ZLIB_VERSION }}.tar.gz
@@ -316,7 +335,7 @@ jobs:
           nmake -f win32\Makefile.msc LOC="-MT" zlib.lib
 
       - name: Install MSYS2 (Windows)
-        if: matrix.platform == 'windows'
+        if: matrix.platform == 'windows' && steps.cache-xapian-install.outputs.cache-hit != 'true'
         uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
         with:
           update: true
@@ -332,31 +351,22 @@ jobs:
 #------------------------------------- setup macOS environment for Xapian
 
       - name: Set up MacPorts (macOS)
-        if: matrix.platform == 'macos'
+        if: matrix.platform == 'macos' && steps.cache-xapian-install.outputs.cache-hit != 'true'
         id: macports
         uses: melusina-org/setup-macports@66fd4bdb47d9eb8033b1f2634479d1cc8c556b7f # v1.1.8
         with:
           cache: disable
 
       - name: Install dependencies (macOS)
-        if: matrix.platform == 'macos'
+        if: matrix.platform == 'macos' && steps.cache-xapian-install.outputs.cache-hit != 'true'
         run: |
           sudo "${{ steps.macports.outputs.prefix }}/bin/port" -N install autoconf automake libtool libmagic wget
-        shell: bash
-
-#------------------------------------- determine version of Xapian to use
-
-      - name: Get latest Xapian stable release tag
-        id: xapian-version
-        run: |
-          VERSION="${{ env.XAPIAN_VERSION }}"
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "Extracted version: $VERSION"
         shell: bash
 
 #------------------------------------- download Xapian sources to build
 
       - name: Download Xapian source code
+        if: steps.cache-xapian-install.outputs.cache-hit != 'true'
         run: |
           VERSION="${{ steps.xapian-version.outputs.version }}"
           echo "Downloading Xapian $VERSION"
@@ -371,7 +381,7 @@ jobs:
 #------------------------------------- configure Xapian build for Linux/macOS
 
       - name: Configure Xapian (Linux/macOS)
-        if: matrix.platform != 'windows'
+        if: matrix.platform != 'windows' && steps.cache-xapian-install.outputs.cache-hit != 'true'
         run: |
           VERSION="${{ steps.xapian-version.outputs.version }}"
           cd xapian/xapian-core-$VERSION
@@ -391,7 +401,7 @@ jobs:
 #------------------------------------- configure Xapian build for Windows
 
       - name: Write configure script (Windows)
-        if: matrix.platform == 'windows'
+        if: matrix.platform == 'windows' && steps.cache-xapian-install.outputs.cache-hit != 'true'
         run: |
           VERSION="${{ steps.xapian-version.outputs.version }}"
           cd xapian/xapian-core-$VERSION
@@ -418,7 +428,7 @@ jobs:
         shell: bash
 
       - name: Configure and Build Xapian (Windows)
-        if: matrix.platform == 'windows'
+        if: matrix.platform == 'windows' && steps.cache-xapian-install.outputs.cache-hit != 'true'
         shell: cmd
         run: |
           @echo on
@@ -431,7 +441,7 @@ jobs:
           bash -c "./run_me.sh"
 
       - name: Build Xapian (Linux/macOS)
-        if: matrix.platform != 'windows'
+        if: matrix.platform != 'windows' && steps.cache-xapian-install.outputs.cache-hit != 'true'
         run: |
           VERSION="${{ steps.xapian-version.outputs.version }}"
           cd xapian/xapian-core-$VERSION
@@ -452,7 +462,6 @@ jobs:
       - name: Verify static build
         run: |
           echo "Checking Xapian static library..."
-          cd xapian
           if [ "${{ matrix.platform }}" == "windows" ]; then
             find "$(cygpath "${{ github.workspace }}")/xapian-install" -name "*.lib" | head -10
           else
